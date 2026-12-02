@@ -27,8 +27,14 @@ export async function getReadinessStatus(): Promise<ReadinessStatus> {
   try {
     await pingDatabase();
   } catch (error) {
+    // Server-side only. Prisma's message is generic; its `code` says why (e.g. ECONNREFUSED, P1001).
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String(error.code)
+        : undefined;
     logger.warn('readiness check failed', {
-      reason: error instanceof Error ? error.message : String(error),
+      error: error instanceof Error ? error.name : String(error),
+      code,
     });
     throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'The database is not reachable.');
   }
