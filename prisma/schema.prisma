@@ -1,0 +1,13 @@
+// Prisma schema. Connection URLs live in ../prisma.config.ts, not here (Prisma 7).
+// No models yet on purpose: add them once the hackathon idea is known (see docs/database.md).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../backend/src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

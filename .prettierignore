@@ -1,0 +1,6 @@
+dist
+coverage
+.next
+next-env.d.ts
+backend/src/generated
+package-lock.json
