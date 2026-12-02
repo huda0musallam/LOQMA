@@ -1,0 +1,77 @@
+/*
+ * Design tokens: the single place to customise the visual identity.
+ * Components must use these variables instead of hard-coded values.
+ * Breakpoints (CSS variables cannot be used in media queries): 40rem (tablet), 64rem (desktop).
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Colors: neutral palette. Replace --color-primary* with the project brand. */
+  --color-bg: #ffffff;
+  --color-surface: #f5f6f8;
+  --color-text: #1a1d23;
+  --color-text-muted: #596070;
+  --color-border: #dcdfe5;
+  --color-primary: #3a56c9;
+  --color-primary-hover: #2e47a8;
+  --color-on-primary: #ffffff;
+  --color-success: #1d7348;
+  --color-danger: #b42a24;
+  --color-focus: #3a56c9;
+
+  /* Typography */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  --font-size-2xl: clamp(1.875rem, 1.4rem + 2vw, 2.75rem);
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-tight: 1.2;
+  --line-height-body: 1.6;
+
+  /* Spacing (4px scale) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Shape and depth */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 1rem;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.08);
+
+  /* Layout */
+  --content-max-width: 72rem;
+  --page-gutter: clamp(var(--space-4), 4vw, var(--space-8));
+
+  /* Motion */
+  --duration-fast: 150ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #121418;
+    --color-surface: #1b1e24;
+    --color-text: #e8eaee;
+    --color-text-muted: #a4aab6;
+    --color-border: #2e333c;
+    --color-primary: #8ea3ff;
+    --color-primary-hover: #a9b9ff;
+    --color-on-primary: #0d1020;
+    --color-success: #6fd3a0;
+    --color-danger: #ff8f86;
+    --color-focus: #8ea3ff;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 0.4);
+  }
+}

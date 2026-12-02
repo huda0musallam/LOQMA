@@ -1,0 +1,10 @@
+.page {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.lead {
+  max-width: 60ch;
+  font-size: var(--font-size-lg);
+  color: var(--color-text-muted);
+}
