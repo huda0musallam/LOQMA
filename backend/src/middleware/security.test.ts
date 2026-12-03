@@ -59,6 +59,41 @@ describe('originCheck', () => {
     const response = await request(app).post('/write');
     expect(response.status).toBe(200);
   });
+
+  // The frontend's /api proxy forwards the browser's Origin unchanged; Host is the API's own.
+  it('accepts a proxied request carrying the allowed frontend Origin', async () => {
+    const response = await request(app)
+      .post('/write')
+      .set('Host', 'loqma-api.onrender.com')
+      .set('Origin', ALLOWED)
+      .set('Cookie', 'loqma_session=tok');
+    expect(response.status).toBe(200);
+  });
+
+  it('never trusts forwarded headers in place of Origin', async () => {
+    const spoofed = await request(app)
+      .post('/write')
+      .set('Origin', 'https://evil.example')
+      .set('X-Forwarded-Host', 'localhost:3000')
+      .set('X-Forwarded-Proto', 'http')
+      .set('Forwarded', 'host=localhost:3000;proto=http')
+      .set('Cookie', 'loqma_session=tok');
+    expect(spoofed.status).toBe(403);
+
+    const withoutOrigin = await request(app)
+      .post('/write')
+      .set('X-Forwarded-Host', 'localhost:3000')
+      .set('Cookie', 'loqma_session=tok');
+    expect(withoutOrigin.status).toBe(403);
+  });
+
+  it('rejects the opaque "null" Origin', async () => {
+    const response = await request(app)
+      .post('/write')
+      .set('Origin', 'null')
+      .set('Cookie', 'loqma_session=tok');
+    expect(response.status).toBe(403);
+  });
 });
 
 describe('rateLimit', () => {

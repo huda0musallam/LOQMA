@@ -4,7 +4,7 @@
 
 | Piece                           | Purpose                                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma`          | Datasource (`postgresql`) and generator. **No models yet (foundation stage).**              |
+| `prisma/schema.prisma`          | Datasource, generator and models (auth, organization review, food listings)                 |
 | `prisma.config.ts`              | Prisma 7 config: schema path, migrations path, connection URL for the CLI                   |
 | `backend/src/generated/prisma/` | Generated TypeScript client (git-ignored, recreated by `npm install`)                       |
 | `backend/src/db/prisma.ts`      | The **only** `PrismaClient`, using the `pg` driver adapter; `getPrisma()`, `pingDatabase()` |
@@ -53,9 +53,15 @@ Any other PostgreSQL works with just `DATABASE_URL`.
 `migrate dev` may ask to **reset** the database when it detects drift. Only accept that on a
 disposable development database. Never run `migrate dev` or `migrate reset` against production.
 
-## Adding the first models
+## Adding models
 
-The schema has no models at the foundation stage. Each feature adds the models it needs:
+The schema holds the authentication models (`Organization`, `User`, `Session`), `AdminAction`
+(the audit record of organization review decisions), `FoodListing` (surplus food published by
+a restaurant or bakery; "donation" in the API), `FoodImage` (its photo: the bytes are in their
+own table so listing queries never load them), `PickupReservation` (a quantity of a listing
+held by a charity, with its handover and its confirmed received quantity) and `Report` (a
+complaint about a listing or a reservation, with the admin's decision). Each further feature
+adds the models it needs, following the same conventions:
 
 ```prisma
 model Item {
@@ -77,12 +83,17 @@ snake_case table names. Replace it with the real domain.)
 4. Query only from `features/<name>/<name>.repository.ts` via `getPrisma()`. Select only the fields
    you need, and use `getPrisma().$transaction(...)` for multi-step writes.
 5. Add unique constraints, foreign keys and indexes in the schema to enforce invariants.
+6. Prisma cannot declare CHECK constraints. Create the migration with `--create-only`, add them by
+   hand at the end of its SQL (see `food_listings`: quantities stay between 0 and the total), then
+   apply it with `npm run db:migrate:dev` and run `npm run db:generate`.
 
 Team rule: one person merges schema changes at a time. Two people creating migrations in
 parallel produces conflicting migration folders.
 
 ## Tests
 
-Automated tests never use a real database. `health.test.ts` mocks `db/prisma.js`. If you add
+Automated tests never use a real database. `health.test.ts` mocks `db/prisma.js`; the donation,
+reservation, impact and report tests replace their repositories with the in-memory store in
+`backend/src/testing/memoryStore.ts` (test-only, excluded from the build). If you add
 database integration tests later, give them a separate test database through their own
 environment variable. Never point them at Neon production.

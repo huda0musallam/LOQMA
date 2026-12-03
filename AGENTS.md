@@ -4,16 +4,27 @@ Instructions for AI coding agents working in this repository. [`CLAUDE.md`](CLAU
 authoritative, detailed version of these rules; if the two ever differ, follow `CLAUDE.md` and
 update this file. Read [`README.md`](README.md) for the project overview and setup.
 
-## Current stage: project foundation only
+## Current stage: foundation and first backend features
 
 LOQMA is an Arabic-first platform that coordinates surplus-food donations from restaurants and
 bakeries to charities, initially in Syria. It coordinates listings, reservations, pickup and
 receipt records; it never inspects or certifies food safety.
 
-The repository is a **technical foundation**. Implemented: Express/Next.js/Prisma infrastructure,
-the Arabic RTL layout, the API client, shared middleware and `/api/health`. **Not implemented:**
-authentication, organizations, food listings, reservations, reports, impact, audit, admin, their
-database models and their pages.
+The repository is a **technical foundation with its first backend features** (API only; no
+pages for them yet). Implemented: Express/Next.js/Prisma infrastructure,
+the Arabic RTL layout, the API client, shared middleware, `/api/health`, and backend
+authentication (`/api/auth`: registration in two steps (sign-up, then profile completion),
+sign-in, sign-out, sessions;
+models `Organization`, `User`, `Session`), organization review by admins
+(`/api/admin/organizations`, the create-admin script; model `AdminAction`), food listings
+with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry,
+photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`:
+immediate hold, cancellation, handover, receipt confirmation, expiry; model
+`PickupReservation`), today's public impact (`/api/impact/today`: quantities confirmed as
+received, per unit), and reports (`/api/reports`, `/api/admin/reports`: about a donation or a
+reservation, decided by admins; model `Report`). **Not implemented:** the other impact
+statistics and dashboards, a general audit log, the remaining admin features (moderating
+single donations), their database models and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. The
   requirements in `CLAUDE.md` §7–12 describe approved decisions for when a feature is assigned.
@@ -42,7 +53,7 @@ resources or deploy without approval.
 ```text
 backend/src/   app.ts, server.ts, config/env.ts, db/prisma.ts, routes/index.ts,
                features/<name>/<name>.{routes,controller,service,schemas,repository,test}.ts,
-               middleware/, lib/, types/
+               middleware/, lib/, types/, testing/ (test-only in-memory repositories)
 frontend/src/  app/ (routes; page-only components in _components/), components/, features/<name>/,
                lib/api/, lib/hooks/, types/, config/site.ts, styles/
 ```
@@ -91,6 +102,8 @@ migration succeeded without running it and reading its output.
 - Semantic HTML, labelled controls, visible focus, keyboard access, no horizontal overflow at
   360px. `next/link` for navigation, `<button>` for actions.
 - `NEXT_PUBLIC_*` values are public and inlined at build time; never put secrets there.
+- Browsers call the same-origin `/api/*`; `app/api/[...path]/route.ts` (the only Route Handler, a
+  pass-through) forwards it to the server-only `API_ORIGIN`. Do not add API logic there.
 - This is Next.js 16: APIs may differ from your training data. Read the relevant guide in
   `node_modules/next/dist/docs/` before writing Next.js code, and heed deprecation notices. Do not
   upgrade Next.js or other pinned packages without approval.

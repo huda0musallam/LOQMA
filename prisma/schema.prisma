@@ -1,6 +1,6 @@
 // LOQMA Prisma schema. Connection URLs live in ../prisma.config.ts, not here (Prisma 7).
-// Foundation stage: no models yet. Each business model is added by the feature that needs it,
-// together with its migration (see docs/database.md for conventions).
+// Each business model is added by the feature that needs it, together with its migration
+// (see docs/database.md for conventions).
 
 generator client {
   provider            = "prisma-client"
@@ -11,4 +11,366 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ── Authentication (features/auth) ─────────────────────────────────────────────────────────
+
+/// MEMBER belongs to exactly one organization; ADMIN belongs to none (CHECK in the migration).
+enum UserRole {
+  MEMBER
+  ADMIN
+
+  @@map("user_role")
+}
+
+enum OrganizationType {
+  RESTAURANT
+  BAKERY
+  CHARITY
+  /// A food donor that has not chosen its establishment type yet. Registration creates it;
+  /// completing the profile replaces it with RESTAURANT or BAKERY.
+  DONOR
+
+  @@map("organization_type")
+}
+
+enum OrganizationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+
+  @@map("organization_status")
+}
+
+/// The 14 governorates of Syria.
+enum Governorate {
+  DAMASCUS
+  RIF_DIMASHQ
+  ALEPPO
+  HOMS
+  HAMA
+  LATAKIA
+  TARTUS
+  IDLIB
+  RAQQA
+  DEIR_EZ_ZOR
+  HASAKAH
+  DARAA
+  SUWAYDA
+  QUNEITRA
+
+  @@map("governorate")
+}
+
+model Organization {
+  id                 String             @id @default(uuid()) @db.Uuid
+  type               OrganizationType
+  name               String             @db.VarChar(150)
+  /// Review status. New organizations start as PENDING until an admin reviews them.
+  status             OrganizationStatus @default(PENDING)
+  // Registration asks for the name and the account type only. The contact details below are
+  // null until the member completes the profile (CHECKs in the migration).
+  /// Normalized Syrian number: +963 followed by the national number.
+  phone              String?            @db.VarChar(16)
+  governorate        Governorate?
+  /// City or district.
+  district           String?            @db.VarChar(80)
+  neighborhood       String?            @db.VarChar(80)
+  /// Street or nearest landmark.
+  address            String?            @db.VarChar(250)
+  buildingDetails    String?            @map("building_details") @db.VarChar(200)
+  /// When the profile was completed. Null until then: the account can sign in and browse, but
+  /// cannot publish, reserve or be approved.
+  profileCompletedAt DateTime?          @map("profile_completed_at")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  users        User[]
+  adminActions AdminAction[]
+  listings     FoodListing[]
+  reservations PickupReservation[]
+
+  reportsFiled    Report[] @relation("ReportReporterOrganization")
+  reportsReceived Report[] @relation("ReportReportedOrganization")
+
+  @@index([status, createdAt])
+  @@map("organizations")
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  /// Stored trimmed and lower-cased.
+  email          String   @unique @db.VarChar(254)
+  passwordHash   String   @map("password_hash") @db.VarChar(255)
+  fullName       String   @map("full_name") @db.VarChar(100)
+  role           UserRole @default(MEMBER)
+  organizationId String?  @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  sessions     Session[]
+  adminActions AdminAction[]
+
+  reservationsCreated    PickupReservation[] @relation("ReservationCreatedBy")
+  reservationsHandedOver PickupReservation[] @relation("ReservationPickedUpBy")
+  reservationsCompleted  PickupReservation[] @relation("ReservationCompletedBy")
+  reservationsCancelled  PickupReservation[] @relation("ReservationCancelledBy")
+
+  reportsWritten  Report[] @relation("ReportReporter")
+  reportsResolved Report[] @relation("ReportResolvedBy")
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// SHA-256 (hex) of the session token. The raw token only exists in the browser cookie.
+  tokenHash String   @unique @map("token_hash") @db.Char(64)
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ── Organization review (features/organizations) ───────────────────────────────────────────
+
+enum AdminActionType {
+  ORGANIZATION_APPROVED
+  ORGANIZATION_REJECTED
+  ORGANIZATION_SUSPENDED
+
+  @@map("admin_action_type")
+}
+
+/// Audit record of an administrator's decision. Rows are only inserted, never updated or
+/// deleted, so there is no updatedAt.
+model AdminAction {
+  id             String          @id @default(uuid()) @db.Uuid
+  type           AdminActionType
+  adminId        String          @map("admin_id") @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  reason         String?         @db.VarChar(500)
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  admin        User         @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@map("admin_actions")
+}
+
+// ── Food listings (features/listings; called "donations" in the API) ───────────────────────
+
+enum FoodCategory {
+  PREPARED_MEALS
+  BREAD
+  PASTRIES
+  DESSERTS
+  OTHER
+
+  @@map("food_category")
+}
+
+/// What a listing's quantities count. Kept as an enum so that impact figures can be reported
+/// per unit and never converted from one unit to another.
+enum QuantityUnit {
+  MEAL
+  PIECE
+  KILOGRAM
+  BUNDLE
+  BOX
+
+  @@map("quantity_unit")
+}
+
+/// AVAILABLE: quantity can still be reserved. RESERVED: fully reserved. EXPIRED: the pickup
+/// deadline passed. CANCELLED: withdrawn by the donor.
+enum ListingStatus {
+  AVAILABLE
+  RESERVED
+  COMPLETED
+  EXPIRED
+  CANCELLED
+
+  @@map("listing_status")
+}
+
+/// Surplus food published by a restaurant or bakery. The food information is the donor's own
+/// statement; a null in an optional field means "unknown", never "none".
+model FoodListing {
+  id                String        @id @default(uuid()) @db.Uuid
+  organizationId    String        @map("organization_id") @db.Uuid
+  title             String        @db.VarChar(120)
+  description       String?       @db.VarChar(1000)
+  category          FoodCategory
+  status            ListingStatus @default(AVAILABLE)
+  totalQuantity     Int           @map("total_quantity")
+  /// Still reservable. The reserved quantity is totalQuantity - availableQuantity.
+  availableQuantity Int           @map("available_quantity")
+  quantityUnit      QuantityUnit  @map("quantity_unit")
+  /// People the whole listing can serve, as estimated by the donor.
+  servings          Int
+  ingredients       String        @db.VarChar(1000)
+  /// Known allergens as declared by the donor; null when not stated.
+  allergens         String?       @db.VarChar(500)
+  preparedAt        DateTime?     @map("prepared_at")
+  storageConditions String?       @map("storage_conditions") @db.VarChar(500)
+  /// Null means pickup is possible from the moment of publishing.
+  pickupStartAt     DateTime?     @map("pickup_start_at")
+  pickupDeadline    DateTime      @map("pickup_deadline")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  image        FoodImage?
+  reservations PickupReservation[]
+  reports      Report[]
+
+  @@index([status, pickupDeadline])
+  @@index([organizationId, createdAt])
+  @@map("food_listings")
+}
+
+/// The photo of a food listing (at most one). The bytes are kept out of food_listings so that
+/// listing queries never load them. JPEG, PNG or WebP, at most 2 MB (CHECKs in the migration).
+model FoodImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  listingId String   @unique @map("listing_id") @db.Uuid
+  /// Detected from the file content, never taken from the client.
+  mimeType  String   @map("mime_type") @db.VarChar(20)
+  byteSize  Int      @map("byte_size")
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  listing FoodListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@map("food_images")
+}
+
+// ── Reservations (features/reservations) ───────────────────────────────────────────────────
+
+/// RESERVED: quantity held for the charity. PICKED_UP: the donor confirmed the handover.
+/// COMPLETED: the charity confirmed what it received. CANCELLED and EXPIRED release the hold.
+enum ReservationStatus {
+  RESERVED
+  PICKED_UP
+  COMPLETED
+  CANCELLED
+  EXPIRED
+
+  @@map("reservation_status")
+}
+
+/// A charity's hold on part of a food listing. Rows are never deleted: each transition happens
+/// at most once and keeps its time and the user who made it, which is the reservation history.
+model PickupReservation {
+  id               String            @id @default(uuid()) @db.Uuid
+  listingId        String            @map("listing_id") @db.Uuid
+  /// The charity that reserved.
+  organizationId   String            @map("organization_id") @db.Uuid
+  status           ReservationStatus @default(RESERVED)
+  /// Held quantity, in the unit of the listing. Never changes.
+  quantity         Int
+  /// What the charity confirmed it received; set together with COMPLETED.
+  receivedQuantity Int?              @map("received_quantity")
+  notes            String?           @db.VarChar(500)
+  createdById      String            @map("created_by_id") @db.Uuid
+  pickedUpAt       DateTime?         @map("picked_up_at")
+  /// The donor user who confirmed the handover.
+  pickedUpById     String?           @map("picked_up_by_id") @db.Uuid
+  completedAt      DateTime?         @map("completed_at")
+  /// The charity user who confirmed the receipt.
+  completedById    String?           @map("completed_by_id") @db.Uuid
+  cancelledAt      DateTime?         @map("cancelled_at")
+  /// The charity user who cancelled, or the donor user who cancelled the whole listing.
+  cancelledById    String?           @map("cancelled_by_id") @db.Uuid
+  /// Set by the system when the pickup deadline passed without a handover.
+  expiredAt        DateTime?         @map("expired_at")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  listing      FoodListing  @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy    User         @relation("ReservationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  pickedUpBy   User?        @relation("ReservationPickedUpBy", fields: [pickedUpById], references: [id], onDelete: Restrict)
+  completedBy  User?        @relation("ReservationCompletedBy", fields: [completedById], references: [id], onDelete: Restrict)
+  cancelledBy  User?        @relation("ReservationCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  reports      Report[]
+
+  @@index([listingId, status])
+  @@index([organizationId, createdAt])
+  // The public impact numbers: receipts confirmed in a period (features/impact).
+  @@index([status, completedAt])
+  @@map("pickup_reservations")
+}
+
+// ── Reports (features/reports) ─────────────────────────────────────────────────────────────
+
+enum ReportReason {
+  UNSAFE_FOOD
+  /// The food does not match what the listing states (quantity, ingredients, allergens).
+  INACCURATE_INFORMATION
+  /// The other party did not come to the pickup. Only for a report about a reservation.
+  NO_SHOW
+  MISCONDUCT
+  OTHER
+
+  @@map("report_reason")
+}
+
+/// OPEN: waiting for an admin. RESOLVED: justified and handled. DISMISSED: no action.
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+
+  @@map("report_status")
+}
+
+/// A complaint by one organization about a listing or about one of its reservations. Rows are
+/// never deleted. The admin's decision is written once on the row itself (who, when, note),
+/// which is its audit record (CHECK in the migration).
+model Report {
+  id                     String       @id @default(uuid()) @db.Uuid
+  reporterOrganizationId String       @map("reporter_organization_id") @db.Uuid
+  /// The member who wrote the report.
+  reporterId             String       @map("reporter_id") @db.Uuid
+  /// Who the report is about: the donor of the listing, or the other party of the reservation.
+  reportedOrganizationId String       @map("reported_organization_id") @db.Uuid
+  /// Always set, also for a report about a reservation (its listing).
+  listingId              String       @map("listing_id") @db.Uuid
+  /// Null when the report is about the listing as a whole.
+  reservationId          String?      @map("reservation_id") @db.Uuid
+  reason                 ReportReason
+  description            String       @db.VarChar(1000)
+  status                 ReportStatus @default(OPEN)
+  /// The admin's answer, shown to the reporter.
+  resolutionNote         String?      @map("resolution_note") @db.VarChar(500)
+  resolvedAt             DateTime?    @map("resolved_at")
+  resolvedById           String?      @map("resolved_by_id") @db.Uuid
+  createdAt              DateTime     @default(now()) @map("created_at")
+  updatedAt              DateTime     @updatedAt @map("updated_at")
+
+  reporterOrganization Organization       @relation("ReportReporterOrganization", fields: [reporterOrganizationId], references: [id], onDelete: Restrict)
+  reporter             User               @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  reportedOrganization Organization       @relation("ReportReportedOrganization", fields: [reportedOrganizationId], references: [id], onDelete: Restrict)
+  listing              FoodListing        @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  reservation          PickupReservation? @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  resolvedBy           User?              @relation("ReportResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  // The admin queue (by status) and the unfiltered admin list, newest first.
+  @@index([status, createdAt])
+  // "My reports", and the check for an open report about the same target.
+  @@index([reporterOrganizationId, createdAt])
+  // The reports about one organization.
+  @@index([reportedOrganizationId, createdAt])
+  @@map("reports")
 }
