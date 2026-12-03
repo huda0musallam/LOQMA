@@ -1,4 +1,4 @@
-.authPage { width: min(100%, 520px); padding: clamp(8px, 2vw, 24px); }
+.authPage { width: min(100%, 520px); padding: clamp(24px, 5vw, 40px); border: 1px solid var(--color-border); border-radius: 12px; background: var(--brand-ivory); }
 .authPage h1 { font-family: var(--font-display); font-size: clamp(32px, 4vw, 46px); line-height: 1.3; }
 .authKicker { margin-bottom: 8px; color: var(--brand-ochre); font-weight: 600; }
 .authLead { margin-top: 10px; max-width: 48ch; color: var(--color-text-muted); }
