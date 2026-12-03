@@ -6,7 +6,7 @@
 
 ## Project Status
 
-**Stage:** Project foundation (starter architecture). **No business features are implemented yet.**  
+**Stage:** Project foundation plus the first backend features (API only; no pages for them yet).  
 **Initial target market:** Syria  
 **Primary interface language:** Arabic (RTL)
 
@@ -62,7 +62,11 @@ The MVP does not include individual donors, hotels, wedding halls, catering comp
 
 ## Planned Features
 
-These describe the approved MVP scope. None of them is implemented yet.
+These describe the approved MVP scope. The backend API covers the donor and charity features below,
+organization review (approve, reject or suspend, with a recorded reason), reports (admins
+resolve or dismiss them with a note) and admin oversight (listing every donation and
+reservation, removing a donation with a recorded reason); see
+[Project Status](#project-status). No feature has its pages yet.
 
 ### Donor features
 
@@ -327,14 +331,14 @@ Do not report a check as passing unless it has actually been run and verified.
 
 ## Documentation
 
-| Document                                     | Contents                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------- |
-| [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions                                        |
-| [AGENTS.md](AGENTS.md)                       | Condensed rules for AI coding agents                                            |
-| [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security                          |
-| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health, auth, organization review, donations) |
-| [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions                                   |
-| [docs/deployment.md](docs/deployment.md)     | Settings each part needs when it is deployed                                    |
+| Document                                     | Contents                                                                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions                                                                                        |
+| [AGENTS.md](AGENTS.md)                       | Condensed rules for AI coding agents                                                                                            |
+| [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security                                                                          |
+| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health, auth, organization review, donations, reservations, impact, reports, admin oversight) |
+| [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions                                                                                   |
+| [docs/deployment.md](docs/deployment.md)     | Settings each part needs when it is deployed                                                                                    |
 
 Keep documentation consistent with the implementation. Requirements documents (SRS, design) can
 be added under `docs/` when they are written; do not create duplicates of existing documents.
