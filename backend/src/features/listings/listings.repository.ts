@@ -50,6 +50,8 @@ const lockedSelect = {
   pickupStartAt: true,
   pickupDeadline: true,
   preparedAt: true,
+  // Reservations are only accepted on listings of approved organizations.
+  organization: { select: { status: true } },
 } satisfies Prisma.FoodListingSelect;
 
 export type ListingSummaryRecord = Prisma.FoodListingGetPayload<{ select: typeof summarySelect }>;
@@ -93,15 +95,21 @@ async function page(
 
 export const listingsRepository = {
   /**
-   * Expiry policy: an open listing whose pickup deadline passed becomes EXPIRED. One atomic
-   * statement, safe to run from concurrent requests. Returns the number of listings expired.
+   * Ids of open listings whose pickup deadline passed, oldest deadline first; only `listingId`
+   * when given. The expiry policy itself is in listings.lifecycle.ts.
    */
-  expireOverdue: async (now: Date): Promise<number> => {
-    const { count } = await getPrisma().foodListing.updateMany({
-      where: { status: { in: OPEN_STATUSES }, pickupDeadline: { lte: now } },
-      data: { status: 'EXPIRED' },
+  findOverdueIds: async (now: Date, limit: number, listingId?: string): Promise<string[]> => {
+    const overdue = await getPrisma().foodListing.findMany({
+      where: {
+        status: { in: OPEN_STATUSES },
+        pickupDeadline: { lte: now },
+        ...(listingId ? { id: listingId } : {}),
+      },
+      select: { id: true },
+      orderBy: { pickupDeadline: 'asc' },
+      take: limit,
     });
-    return count;
+    return overdue.map((listing) => listing.id);
   },
 
   /** Public search: listings of approved organizations only, soonest pickup deadline first. */
@@ -165,7 +173,8 @@ export const listingsRepository = {
 
   /**
    * Locks the listing's row until the transaction ends and returns its current values, so that
-   * a change to its quantities or status never runs on stale data. Prisma has no
+   * a change to its quantities, its status or its reservations never runs on stale data, and
+   * two requests never use the same quantity. Prisma has no
    * SELECT ... FOR UPDATE, so a raw statement takes the lock and a normal query reads the row.
    */
   lockForUpdate: async (tx: Tx, id: string) => {

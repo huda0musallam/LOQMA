@@ -66,7 +66,9 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
   authentication `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `FORBIDDEN`,
   from organization review `ORGANIZATION_NOT_FOUND`, `INVALID_ORGANIZATION_STATUS`, and from
   donations `DONATION_NOT_FOUND`, `INVALID_DONATION_STATUS`, `QUANTITY_BELOW_RESERVED`,
-  `ORGANIZATION_NOT_APPROVED`, `IMAGE_NOT_FOUND`, `UNSUPPORTED_IMAGE_TYPE`.
+  `ORGANIZATION_NOT_APPROVED`, `IMAGE_NOT_FOUND`, `UNSUPPORTED_IMAGE_TYPE`, and from
+  reservations `RESERVATION_NOT_FOUND`, `INVALID_RESERVATION_STATUS`, `INSUFFICIENT_QUANTITY`,
+  `DONATION_UNAVAILABLE`, `DONATION_EXPIRED`.
 - Built-in Zod messages use the Arabic locale (`z.config(z.locales.ar())` in `app.ts`); give
   important fields explicit Arabic messages. Reusable helpers live in `lib/schemas.ts`
   (`idParamSchema`, `paginationShape`, `toSkipTake`, `requiredText`, `optionalText`).
@@ -199,7 +201,7 @@ Implemented in `backend/src/features/organizations/` and mounted at `/api/admin/
 
 Implemented in `backend/src/features/listings/` and mounted at `/api/donations` (see
 [API-CONTRACT.md](API-CONTRACT.md)). The code and the database say "listing" (`FoodListing`,
-`food_listings`); the API and the UI say "donation". Reservations are not built yet.
+`food_listings`); the API and the UI say "donation". Reservations have their own section below.
 
 - **Who can do what:** browsing is public. Publishing and editing need a `RESTAURANT` or `BAKERY`
   member of an `APPROVED` organization; cancelling only needs the owner, so a suspended
@@ -208,21 +210,28 @@ Implemented in `backend/src/features/listings/` and mounted at `/api/donations` 
   organizations. The owner and admins still see the others; everyone else gets 404.
 - **Privacy:** the repository never selects the donor's phone or precise address for a listing.
   Only its name, type, governorate and district are public; the rest belongs to the reservation.
-- **Statuses:** `AVAILABLE` (quantity left to reserve), `RESERVED` (fully reserved), `EXPIRED`,
-  `CANCELLED`, and `COMPLETED` (set by the reservation flow, when it exists).
+- **Statuses:** `AVAILABLE` (quantity left to reserve), `RESERVED` (fully reserved, a handover
+  or a receipt still awaited), `COMPLETED` (fully reserved and every reservation confirmed, or
+  closed at the deadline after part of it was handed over), `EXPIRED` and `CANCELLED`. The rules
+  are in one place, `listings.lifecycle.ts`, used by the listings and the reservations services.
 - **Quantities:** `totalQuantity` and `availableQuantity` are stored; the reserved quantity is
   their difference. Editing the total keeps the reserved part and re-derives the status. CHECK
   constraints in the database keep `0 <= available <= total` whatever the code does.
 - **Concurrency:** edits and cancellation run in a transaction that first locks the row
   (`listingsRepository.lockForUpdate`, a `SELECT ... FOR UPDATE`), so they never work on stale
-  quantities. Reservations must take the same lock.
-- **Expiry policy:** when `pickupDeadline` passes, an `AVAILABLE` or `RESERVED` listing becomes
-  `EXPIRED`. There is no background job: every donations request first runs one atomic
-  `UPDATE` (`expireOverdue`). The reservation feature must extend this policy to the
-  reservations of an expired listing.
-- **Time rules** (`scheduleIssues` in `listings.schemas.ts`): the deadline is in the future and at
-  most 7 days ahead, the pickup start is before the deadline, the preparation time is not in the
-  future. On edit they are checked on the stored values merged with the changes.
+  quantities. Every reservation change takes the same lock.
+- **Expiry policy** (`expireOverdue` in `listings.lifecycle.ts`): when `pickupDeadline` passes,
+  an `AVAILABLE` or `RESERVED` listing is closed. Its reservations that were not handed over
+  become `EXPIRED` and their quantity goes back to the listing; the listing becomes `COMPLETED`
+  if part of it was handed over, otherwise `EXPIRED`. There is no background job: donation and
+  reservation requests run it first, for the listing they work on or, before a list, for up to
+  50 overdue listings. Each listing is closed in its own transaction under its row lock.
+- **Cancelling** a donation cancels its reservations that were not handed over and releases
+  their quantity; the ones already handed over are kept, so the charity can confirm its receipt.
+- **Time rules** (`scheduleIssues` in `listings.schemas.ts`): the deadline is in the future and
+  no later than 12 midnight of the same day in Syria (a fixed UTC+3, independent of the
+  server's time zone), the pickup start is before the deadline, the preparation time is not in
+  the future. On edit they are checked on the stored values merged with the changes.
 - **Unknown stays unknown:** `allergens`, `preparedAt` and `storageConditions` are null when the
   donor did not state them. Nothing fills them in.
 - **Photo** (`CLAUDE.md` §8): one optional photo per listing, sent as the raw body of
@@ -239,10 +248,42 @@ Implemented in `backend/src/features/listings/` and mounted at `/api/donations` 
   last one overrides helmet, because the frontend is another origin and shows the photo in an
   `<img>`. A photo is visible to whoever may see its listing.
 - **Tests:** `listings.test.ts` covers access control, search filters, publishing, editing,
-  cancelling, expiry and the photo against an in-memory repository; `imageType.test.ts` covers
-  type detection. The Prisma queries, the row lock and
-  the CHECK constraints were verified by hand on the development database; they have no
-  automated test until a dedicated test database exists.
+  cancelling, expiry and the photo against the in-memory store in `backend/src/testing/`;
+  `listings.schemas.test.ts` covers the midnight rule and `imageType.test.ts` type detection.
+  The API tests stop the clock (`freezeClock`), because the deadline rule depends on the hour.
+  The Prisma queries, the row lock and the CHECK constraints were verified by hand on the
+  development database; they have no automated test until a dedicated test database exists.
+
+## Reservations
+
+Implemented in `backend/src/features/reservations/` and mounted at `/api/reservations` (see
+[API-CONTRACT.md](API-CONTRACT.md)). Model `PickupReservation`, table `pickup_reservations`.
+
+- **Immediate hold** (`CLAUDE.md` §9): creating a reservation takes its quantity out of
+  `availableQuantity` in the same transaction; the donor does not accept it first. Several
+  charities can each reserve part of a listing.
+- **States:** `RESERVED` → `PICKED_UP` (the donor confirms the handover) → `COMPLETED` (the
+  charity confirms `receivedQuantity`, from 0 up to the reserved quantity). `CANCELLED` (by the
+  charity before the handover, or with its donation) and `EXPIRED` (deadline passed without a
+  handover) release the quantity. Each state keeps its time and the user who caused it.
+- **Concurrency:** every change first locks the listing row, then moves the reservation with a
+  conditional update (`transition`: `UPDATE ... WHERE status = <expected>`). Two requests can
+  never use the same quantity, and a reservation never leaves a status twice: the loser gets
+  `409 INSUFFICIENT_QUANTITY` or `409 INVALID_RESERVATION_STATUS`.
+- **Who can do what:** reserving needs a `CHARITY` member of an `APPROVED` organization, the
+  handover a member of the `APPROVED` donor organization. Cancelling and confirming a receipt
+  have no approval check, so a suspended charity can still release or record food. A
+  reservation is visible to its two organizations and to admins; everyone else gets 404, and
+  the party on the wrong side of an action gets 403.
+- **Privacy:** the reservation is the only place where the donor's phone and precise address,
+  and the charity's phone, are returned.
+- **Received is not reserved:** `quantity` (held) and `receivedQuantity` (confirmed) are separate
+  columns; only `COMPLETED` rows have a received quantity (CHECK constraint). Impact numbers must
+  be computed from `receivedQuantity` alone.
+- **Tests:** `reservations.test.ts` runs against the in-memory store, which refuses any quantity
+  or status change made without the listing's lock and runs transactions one at a time with
+  rollback. Real simultaneous reservations for the last quantity, the conditional updates, the
+  expiry policy and the CHECK constraints were verified by hand on the development database.
 
 ## Splitting work across the team
 

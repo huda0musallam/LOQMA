@@ -81,6 +81,7 @@ model Organization {
   users        User[]
   adminActions AdminAction[]
   listings     FoodListing[]
+  reservations PickupReservation[]
 
   @@index([status, createdAt])
   @@map("organizations")
@@ -100,6 +101,11 @@ model User {
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   sessions     Session[]
   adminActions AdminAction[]
+
+  reservationsCreated    PickupReservation[] @relation("ReservationCreatedBy")
+  reservationsHandedOver PickupReservation[] @relation("ReservationPickedUpBy")
+  reservationsCompleted  PickupReservation[] @relation("ReservationCompletedBy")
+  reservationsCancelled  PickupReservation[] @relation("ReservationCancelledBy")
 
   @@index([organizationId])
   @@map("users")
@@ -208,8 +214,9 @@ model FoodListing {
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   image        FoodImage?
+  reservations PickupReservation[]
 
   @@index([status, pickupDeadline])
   @@index([organizationId, createdAt])
@@ -231,4 +238,58 @@ model FoodImage {
   listing FoodListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@map("food_images")
+}
+
+// ── Reservations (features/reservations) ───────────────────────────────────────────────────
+
+/// RESERVED: quantity held for the charity. PICKED_UP: the donor confirmed the handover.
+/// COMPLETED: the charity confirmed what it received. CANCELLED and EXPIRED release the hold.
+enum ReservationStatus {
+  RESERVED
+  PICKED_UP
+  COMPLETED
+  CANCELLED
+  EXPIRED
+
+  @@map("reservation_status")
+}
+
+/// A charity's hold on part of a food listing. Rows are never deleted: each transition happens
+/// at most once and keeps its time and the user who made it, which is the reservation history.
+model PickupReservation {
+  id               String            @id @default(uuid()) @db.Uuid
+  listingId        String            @map("listing_id") @db.Uuid
+  /// The charity that reserved.
+  organizationId   String            @map("organization_id") @db.Uuid
+  status           ReservationStatus @default(RESERVED)
+  /// Held quantity, in the unit of the listing. Never changes.
+  quantity         Int
+  /// What the charity confirmed it received; set together with COMPLETED.
+  receivedQuantity Int?              @map("received_quantity")
+  notes            String?           @db.VarChar(500)
+  createdById      String            @map("created_by_id") @db.Uuid
+  pickedUpAt       DateTime?         @map("picked_up_at")
+  /// The donor user who confirmed the handover.
+  pickedUpById     String?           @map("picked_up_by_id") @db.Uuid
+  completedAt      DateTime?         @map("completed_at")
+  /// The charity user who confirmed the receipt.
+  completedById    String?           @map("completed_by_id") @db.Uuid
+  cancelledAt      DateTime?         @map("cancelled_at")
+  /// The charity user who cancelled, or the donor user who cancelled the whole listing.
+  cancelledById    String?           @map("cancelled_by_id") @db.Uuid
+  /// Set by the system when the pickup deadline passed without a handover.
+  expiredAt        DateTime?         @map("expired_at")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  listing      FoodListing  @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy    User         @relation("ReservationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  pickedUpBy   User?        @relation("ReservationPickedUpBy", fields: [pickedUpById], references: [id], onDelete: Restrict)
+  completedBy  User?        @relation("ReservationCompletedBy", fields: [completedById], references: [id], onDelete: Restrict)
+  cancelledBy  User?        @relation("ReservationCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+
+  @@index([listingId, status])
+  @@index([organizationId, createdAt])
+  @@map("pickup_reservations")
 }

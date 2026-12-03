@@ -1,10 +1,11 @@
 import { runInTransaction, type Tx } from '../../db/prisma.js';
-import type { ListingStatus } from '../../generated/prisma/enums.js';
 import { HttpError, validationError } from '../../lib/http.js';
 import { detectImageType, MAX_IMAGE_BYTES } from '../../lib/imageType.js';
 import { toSkipTake } from '../../lib/schemas.js';
 import type { AuthUser } from '../auth/auth.service.js';
+import { reservationsRepository } from '../reservations/reservations.repository.js';
 import { imageStore } from './listingImages.repository.js';
+import { expireOverdue, isOpen, openStatusOf } from './listings.lifecycle.js';
 import {
   type ListingChanges,
   type ListingSummaryRecord,
@@ -20,10 +21,8 @@ import {
 
 // A food listing is called a "donation" in the API, so the error codes and messages say so.
 
-/** Statuses in which a donation can still be reserved, edited or cancelled. */
-const OPEN_STATUSES: readonly ListingStatus[] = ['AVAILABLE', 'RESERVED'];
-
-function notFound(): HttpError {
+/** Also used by the reservations service. */
+export function donationNotFound(): HttpError {
   return new HttpError(404, 'DONATION_NOT_FOUND', 'التبرع غير موجود.');
 }
 
@@ -60,7 +59,7 @@ export function imageTooLarge(): HttpError {
  * Path of a listing's photo, relative to the API origin. The version changes with the photo,
  * so browsers can cache the image and still show a replacement at once.
  */
-function imageUrlOf(listingId: string, image: { updatedAt: Date } | null): string | null {
+export function imageUrlOf(listingId: string, image: { updatedAt: Date } | null): string | null {
   return image ? `/api/donations/${listingId}/image?v=${image.updatedAt.getTime()}` : null;
 }
 
@@ -89,7 +88,7 @@ function organizationIdOf(user: AuthUser): string {
 
 /** Public search over the donations of approved organizations. */
 export async function search(query: SearchDonationsQuery) {
-  await listingsRepository.expireOverdue(new Date());
+  await expireOverdue(new Date());
   const { page, pageSize, ...filters } = query;
   const { items, total } = await listingsRepository.search({
     ...filters,
@@ -100,7 +99,7 @@ export async function search(query: SearchDonationsQuery) {
 
 /** The caller's organization's own donations, in every status. */
 export async function listMine(user: AuthUser, query: MyDonationsQuery) {
-  await listingsRepository.expireOverdue(new Date());
+  await expireOverdue(new Date());
   const { items, total } = await listingsRepository.listForOrganization({
     organizationId: organizationIdOf(user),
     status: query.status,
@@ -114,20 +113,20 @@ export async function listMine(user: AuthUser, query: MyDonationsQuery) {
  * their owner and to admins only, and look missing (404) to everyone else.
  */
 export async function getDetail(viewer: AuthUser | null, id: string) {
-  await listingsRepository.expireOverdue(new Date());
+  await expireOverdue(new Date(), id);
   return present(await findVisible(viewer, id));
 }
 
 async function findVisible(viewer: AuthUser | null, id: string) {
   const record = await listingsRepository.findDetail(id);
-  if (!record) throw notFound();
+  if (!record) throw donationNotFound();
 
   const { organization } = record;
   const visible =
     organization.status === 'APPROVED' ||
     viewer?.role === 'ADMIN' ||
     viewer?.organization?.id === organization.id;
-  if (!visible) throw notFound();
+  if (!visible) throw donationNotFound();
 
   return record;
 }
@@ -143,18 +142,18 @@ export async function create(user: AuthUser, input: CreateDonationInput) {
 /** Locks a donation for a change by its owner: 404 when missing, 403 for anyone else. */
 async function lockOwned(tx: Tx, user: AuthUser, id: string) {
   const listing = await listingsRepository.lockForUpdate(tx, id);
-  if (!listing) throw notFound();
+  if (!listing) throw donationNotFound();
   if (listing.organizationId !== organizationIdOf(user)) throw forbidden();
   return listing;
 }
 
 export async function update(user: AuthUser, id: string, input: UpdateDonationInput) {
   const now = new Date();
-  await listingsRepository.expireOverdue(now);
+  await expireOverdue(now, id);
 
   await runInTransaction(async (tx) => {
     const listing = await lockOwned(tx, user, id);
-    if (!OPEN_STATUSES.includes(listing.status)) throw invalidStatus();
+    if (!isOpen(listing.status)) throw invalidStatus();
 
     const changes: ListingChanges = { ...input };
     if (input.totalQuantity !== undefined) {
@@ -169,7 +168,7 @@ export async function update(user: AuthUser, id: string, input: UpdateDonationIn
         );
       }
       changes.availableQuantity = input.totalQuantity - reservedQuantity;
-      changes.status = changes.availableQuantity > 0 ? 'AVAILABLE' : 'RESERVED';
+      changes.status = await openStatusOf(tx, id, changes.availableQuantity);
     }
 
     const issues = scheduleIssues(
@@ -193,14 +192,28 @@ export async function update(user: AuthUser, id: string, input: UpdateDonationIn
   return getDetail(user, id);
 }
 
-/** The donor withdraws an open donation. It cannot be reopened. */
+/**
+ * The donor withdraws an open donation. It cannot be reopened. Reservations that were not
+ * handed over are cancelled with it and their quantity released; the ones already handed over
+ * are kept, so the charity can still confirm its receipt.
+ */
 export async function cancel(user: AuthUser, id: string) {
-  await listingsRepository.expireOverdue(new Date());
+  const now = new Date();
+  await expireOverdue(now, id);
 
   await runInTransaction(async (tx) => {
     const listing = await lockOwned(tx, user, id);
-    if (!OPEN_STATUSES.includes(listing.status)) throw invalidStatus();
-    await listingsRepository.update(tx, id, { status: 'CANCELLED' });
+    if (!isOpen(listing.status)) throw invalidStatus();
+
+    const released = await reservationsRepository.releaseReserved(tx, id, {
+      status: 'CANCELLED',
+      cancelledAt: now,
+      cancelledById: user.id,
+    });
+    await listingsRepository.update(tx, id, {
+      status: 'CANCELLED',
+      availableQuantity: listing.availableQuantity + released,
+    });
   });
 
   return getDetail(user, id);
@@ -216,10 +229,10 @@ export async function setImage(user: AuthUser, id: string, body: unknown) {
   const mimeType = detectImageType(body);
   if (!mimeType) throw unsupportedImage();
 
-  await listingsRepository.expireOverdue(new Date());
+  await expireOverdue(new Date(), id);
   await runInTransaction(async (tx) => {
     const listing = await lockOwned(tx, user, id);
-    if (!OPEN_STATUSES.includes(listing.status)) throw invalidStatus();
+    if (!isOpen(listing.status)) throw invalidStatus();
     await imageStore.save(tx, id, { mimeType, data: body });
   });
 

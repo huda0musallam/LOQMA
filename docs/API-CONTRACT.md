@@ -1,9 +1,9 @@
 # API contract
 
 Implemented: the health checks, authentication (`/api/auth`), organization review
-(`/api/admin/organizations`) and donations with their photo (`/api/donations`). The other
-business endpoints (reservations, reports, impact) are added here by the team member who builds
-each feature, **before** implementing it.
+(`/api/admin/organizations`), donations with their photo (`/api/donations`) and reservations
+(`/api/reservations`). The other business endpoints (reports, impact) are added here by the team
+member who builds each feature, **before** implementing it.
 
 Agree on each endpoint here **before** building its frontend and backend, so both sides can work
 in parallel. All responses use the envelope described in [architecture.md](architecture.md).
@@ -235,7 +235,9 @@ type CreateDonation = {
   preparedAt?: string | null; // ISO 8601 with offset, not in the future
   storageConditions?: string | null; // max 500
   pickupStartAt?: string | null; // ISO 8601 with offset, before pickupDeadline
-  pickupDeadline: string; // ISO 8601 with offset, in the future, at most 7 days ahead
+  // ISO 8601 with offset, in the future, and no later than 12 midnight of the same day in
+  // Syria (UTC+3): food is collected on the day it is offered.
+  pickupDeadline: string;
 };
 
 // Any subset of CreateDonation, at least one field. A missing field is left unchanged; `null`
@@ -247,7 +249,7 @@ type UpdateDonation = Partial<CreateDonation>;
   A donation that still has quantity to reserve is `AVAILABLE`; `RESERVED` means fully reserved.
 - **Public detail** works without a session. A donation whose organization is not `APPROVED`
   answers `404 DONATION_NOT_FOUND`, except to its owner and to admins (send the cookie as usual).
-- **The donor's precise address and phone are never part of a donation.** They will be returned to
+- **The donor's precise address and phone are never part of a donation.** They are returned to
   the reservation parties only, with the reservation.
 - **`/my`:** the caller's organization's donations in every status, newest first. It works for an
   organization that is not approved too (it sees its history; it cannot publish).
@@ -258,8 +260,10 @@ type UpdateDonation = Partial<CreateDonation>;
   (`403 FORBIDDEN`). `totalQuantity` cannot go below what is already reserved
   (`409 QUANTITY_BELOW_RESERVED`); `availableQuantity` follows it.
 - **Cancelling** moves an `AVAILABLE` or `RESERVED` donation to `CANCELLED`. It cannot be undone.
-- **Expiry:** when `pickupDeadline` passes, an `AVAILABLE` or `RESERVED` donation becomes
-  `EXPIRED` and can no longer be edited or cancelled.
+  Its reservations that were not handed over yet are cancelled with it.
+- **Expiry:** when `pickupDeadline` passes, an `AVAILABLE` or `RESERVED` donation is closed and
+  can no longer be edited or cancelled: it becomes `COMPLETED` if some of it was handed over to
+  a charity, otherwise `EXPIRED`. See "Reservations".
 - The information about the food is the donor's statement. LOQMA does not inspect or certify it;
   show `allergens: null` as "not stated", never as "no allergens".
 - Dates are sent and returned in UTC ISO 8601 (`2026-12-03T16:00:00.000Z`).
@@ -286,6 +290,108 @@ type UpdateDonation = Partial<CreateDonation>;
 - **Viewing** follows the donation: public when the donation is public, otherwise only its owner
   and admins (everyone else gets `404 DONATION_NOT_FOUND`).
 - The photo is optional. Show a neutral placeholder when `imageUrl` is null.
+
+## Reservations (`/api/reservations`)
+
+A charity reserves part or all of a donation. The quantity is **held at once**: there is no
+approval step. Then the donor confirms the handover, and the charity confirms what it actually
+received. Every route needs a session.
+
+| Method | Path                             | Auth                              | Request                                              | Success                           | Errors                                                                                                                                                                                     |
+| ------ | -------------------------------- | --------------------------------- | ---------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST   | `/api/reservations`              | approved `CHARITY`                | body `CreateReservation`                             | `201 { data: Reservation }`       | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `403 ORGANIZATION_NOT_APPROVED`, `404 DONATION_NOT_FOUND`, `409 DONATION_UNAVAILABLE`, `409 DONATION_EXPIRED`, `409 INSUFFICIENT_QUANTITY` |
+| GET    | `/api/reservations/my`           | `CHARITY`, `RESTAURANT`, `BAKERY` | query `status?`, `donationId?`, `page?`, `pageSize?` | `200 { data: Page<Reservation> }` | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`                                                                                                                                             |
+| GET    | `/api/reservations/:id`          | a party of it, or `ADMIN`         | none                                                 | `200 { data: Reservation }`       | `400 VALIDATION_ERROR`, `401`, `404 RESERVATION_NOT_FOUND`                                                                                                                                 |
+| PATCH  | `/api/reservations/:id/cancel`   | the charity that reserved         | none                                                 | `200 { data: Reservation }`       | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 RESERVATION_NOT_FOUND`, `409 INVALID_RESERVATION_STATUS`                                                                              |
+| PATCH  | `/api/reservations/:id/handover` | approved donor of the donation    | none                                                 | `200 { data: Reservation }`       | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `403 ORGANIZATION_NOT_APPROVED`, `404 RESERVATION_NOT_FOUND`, `409 INVALID_RESERVATION_STATUS`                                             |
+| PATCH  | `/api/reservations/:id/receive`  | the charity that reserved         | body `ConfirmReceipt`                                | `200 { data: Reservation }`       | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 RESERVATION_NOT_FOUND`, `409 INVALID_RESERVATION_STATUS`                                                                              |
+
+```ts
+type ReservationStatus = 'RESERVED' | 'PICKED_UP' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED';
+
+type CreateReservation = {
+  donationId: string; // UUID
+  quantity: number; // integer, 1 to the donation's availableQuantity
+  notes?: string | null; // max 500, for the donor (for example the expected arrival time)
+};
+
+type ConfirmReceipt = {
+  receivedQuantity: number; // integer, 0 to the reserved quantity
+};
+
+type Reservation = {
+  id: string;
+  status: ReservationStatus;
+  quantity: number; // reserved (held) quantity
+  receivedQuantity: number | null; // what the charity confirmed; null until COMPLETED
+  notes: string | null;
+  donation: {
+    id: string;
+    title: string;
+    category: FoodCategory;
+    status: DonationStatus;
+    quantityUnit: QuantityUnit;
+    imageUrl: string | null;
+    pickupStartAt: string | null;
+    pickupDeadline: string;
+  };
+  // The donor, with the contact details and the pickup address.
+  restaurant: {
+    id: string;
+    name: string;
+    type: 'RESTAURANT' | 'BAKERY';
+    phone: string;
+    governorate: Governorate;
+    district: string;
+    neighborhood: string | null;
+    address: string;
+    buildingDetails: string | null;
+  };
+  // The charity that reserved, so the donor knows who is coming.
+  charity: { id: string; name: string; phone: string; governorate: Governorate; district: string };
+  createdAt: string;
+  pickedUpAt: string | null; // when the donor confirmed the handover
+  completedAt: string | null; // when the charity confirmed the receipt
+  cancelledAt: string | null;
+  expiredAt: string | null;
+};
+```
+
+| Step                                          | Who         | Status      | Quantity                         |
+| --------------------------------------------- | ----------- | ----------- | -------------------------------- |
+| Create the reservation                        | the charity | `RESERVED`  | held: leaves `availableQuantity` |
+| Confirm the handover at pickup                | the donor   | `PICKED_UP` | still held                       |
+| Confirm the quantity actually received        | the charity | `COMPLETED` | `receivedQuantity` is recorded   |
+| Cancel before the handover                    | the charity | `CANCELLED` | released: back to the donation   |
+| The pickup deadline passes without a handover | the system  | `EXPIRED`   | released: back to the donation   |
+
+- **Reserving** works on an `AVAILABLE` donation of an approved organization, before its pickup
+  deadline. Several charities can reserve parts of the same donation, and one charity can reserve
+  more than once. Two requests for the last quantity cannot both succeed: the loser gets
+  `409 INSUFFICIENT_QUANTITY` with `details: { availableQuantity }`. Refresh the donation on any 409.
+- **`/my`** returns the reservations the caller's organization is a party to: the ones it made (a
+  charity) or the ones on its donations (a donor), newest first. `donationId` narrows it to one
+  donation, `status` to one status.
+- **Who sees a reservation:** the charity that made it, the donor of the donation, and admins.
+  Anyone else gets `404 RESERVATION_NOT_FOUND`. A party that tries the other party's action (a
+  donor cancelling, a charity confirming the handover) gets `403 FORBIDDEN`.
+- **The donor's phone and pickup address** appear only here, never in `/api/donations`.
+- **Handover is not receipt.** `PICKED_UP` means the donor says it handed the food over.
+  `COMPLETED` means the charity confirmed what it received, which may be less than what it
+  reserved. Show `PICKED_UP` to the charity as "waiting for your receipt confirmation". Statistics
+  count `receivedQuantity` of `COMPLETED` reservations only.
+- A transition from the wrong status, or one that lost a race (for example cancelling a
+  reservation the donor has just handed over), gives `409 INVALID_RESERVATION_STATUS`.
+- **The donation follows its reservations:** `RESERVED` when nothing is left to reserve,
+  `AVAILABLE` again when a cancellation frees quantity, `COMPLETED` when all of it was reserved
+  and every reservation is `COMPLETED`.
+- **At the pickup deadline** the reservations still `RESERVED` become `EXPIRED` and their quantity
+  is released. The donation becomes `COMPLETED` if some of it was handed over, otherwise
+  `EXPIRED`. Reservations already `PICKED_UP` can still be confirmed by the charity afterwards.
+- **When the donor cancels a donation**, its `RESERVED` reservations become `CANCELLED`;
+  reservations already handed over are kept.
+- The charity is responsible for checking the food at pickup according to its own procedures;
+  LOQMA does not inspect it. Show this notice in the reservation and pickup screens.
 
 ## Template for new endpoints
 

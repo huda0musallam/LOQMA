@@ -4,7 +4,7 @@ Project-specific instructions for building and maintaining LOQMA. Read this file
 
 ## Current Stage: Project Foundation Only
 
-The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions; models `Organization`, `User`, `Session`), organization review by admins (`/api/admin/organizations`, the create-admin script; model `AdminAction`), and food listings with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry, photo upload; models `FoodListing`, `FoodImage`). **Not implemented:** reservations, reports, impact, audit and the remaining admin features, their database models, and their pages.
+The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions; models `Organization`, `User`, `Session`), organization review by admins (`/api/admin/organizations`, the create-admin script; model `AdminAction`), food listings with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry, photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`: immediate hold, cancellation, handover, receipt confirmation, expiry; model `PickupReservation`). **Not implemented:** reports, impact, audit and the remaining admin features, their database models, and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. Sections 7–12 describe approved requirements and decisions for when those features are assigned; they are not a request to build them.
 - Do not add Prisma models or migrations outside an assigned feature.
@@ -421,6 +421,7 @@ backend/src/
   middleware/            requestLogger, validate, errorHandler, originCheck, rateLimit
   lib/                   http envelope + HttpError, logger, shared Zod helpers (schemas.ts)
   types/                 global declarations (Express Locals)
+  testing/               test-only in-memory repositories shared by API tests (not built)
 frontend/src/
   app/                   routes; page-only components in app/<route>/_components/
   components/            shared UI components
@@ -430,7 +431,7 @@ frontend/src/
   types/                 shared types
   config/site.ts         app name, description, navigation
   styles/                tokens.css (design tokens), global.css
-prisma/schema.prisma     models (auth, review, listings); prisma.config.ts holds connection URLs (Prisma 7)
+prisma/schema.prisma     models (auth, review, listings, reservations); prisma.config.ts holds connection URLs (Prisma 7)
 ```
 
 The backend is organized **by feature**, not by layer, so team members can work on separate features with few merge conflicts. Do not introduce top-level `controllers/` or `services/` folders. Do not add new layers, folders or dependencies without a concrete need, and explain any new dependency.
