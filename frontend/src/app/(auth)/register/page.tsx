@@ -23,8 +23,10 @@ export default function RegisterPage() {
     event.preventDefault(); setFormError('');
     const parsed = registerSchema.safeParse({...form, neighborhood: form.neighborhood || null, buildingDetails: form.buildingDetails || null});
     if (!parsed.success) { setErrors(Object.fromEntries(parsed.error.issues.map(issue=>[String(issue.path[0]),issue.message]))); return; }
+    const normalizedPhone = normalizeSyrianPhone(parsed.data.phone);
+    if (!normalizedPhone) { setErrors({ phone: 'أدخل رقم هاتف سورياً صالحاً.' }); return; }
     setErrors({}); setBusy(true);
-    try { const user=await register({...parsed.data,email:parsed.data.email.toLowerCase(),phone:normalizeSyrianPhone(parsed.data.phone)}); router.replace(user.role==='CHARITY'?'/charity/dashboard':user.role==='ADMIN'?'/':'/restaurant/dashboard'); }
+    try { const user=await register({...parsed.data,email:parsed.data.email.toLowerCase(),phone:normalizedPhone}); router.replace(user.role==='CHARITY'?'/charity/dashboard':user.role==='ADMIN'?'/':'/restaurant/dashboard'); }
     catch(error) { setErrors(apiFieldErrors(error)); setFormError(apiMessage(error,'تعذر إنشاء الحساب. حاول مرة أخرى.')); }
     finally { setBusy(false); }
   }

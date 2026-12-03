@@ -33,6 +33,12 @@ function getApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
 }
 
+/** Resolves API paths such as a donation's `imageUrl` against the configured Express origin. */
+export function apiAssetUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 async function readJson(response: Response): Promise<unknown> {
   if (!response.headers.get('content-type')?.includes('application/json')) return null;
   try {
