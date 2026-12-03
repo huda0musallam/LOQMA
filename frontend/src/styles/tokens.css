@@ -45,6 +45,12 @@
   --status-danger-bg: var(--brand-sand);
   --status-warning-bg: var(--brand-gold);
   --status-neutral-bg: var(--brand-ivory);
+  /* FE1 compatibility names resolve to the approved palette only. */
+  --brand-slate: var(--brand-charcoal);
+  --brand-sun: var(--brand-gold);
+  --brand-teal: var(--brand-olive);
+  --brand-olive-soft: rgb(184 187 97 / 24%);
+  --brand-sun-soft: rgb(235 169 46 / 22%);
 
   --font-display: 'OmnesArabic', var(--font-ibm-plex-arabic), 'IBM Plex Sans Arabic', sans-serif;
   --font-body: var(--font-ibm-plex-arabic), 'IBM Plex Sans Arabic', sans-serif;
@@ -72,6 +78,14 @@
   --content-max-width: 75rem;
   --page-gutter: clamp(1rem, 4vw, 2.5rem);
   --duration-fast: 150ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-impact-reveal: 500ms;
+  --dur-impact-light: 700ms;
+  --dur-impact-copy: 400ms;
+  --delay-impact-architecture: 300ms;
+  --delay-impact-light: 900ms;
+  --delay-impact-copy: 1800ms;
   --header-height: 72px;
 }
 

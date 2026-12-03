@@ -1,18 +1,17 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { APP_NAME } from '@/config/site';
+import styles from './Header.module.css';
 import { NavLinks } from './NavLinks';
 
-/** Foundation header. DESIGN.md §6 describes the full public Navbar that replaces it. */
 export function Header() {
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background">
-      <div className="mx-auto flex min-h-(--header-height) max-w-content flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 md:px-6 lg:px-10">
-        <Link href="/" className="text-xl font-bold text-foreground no-underline">
-          {APP_NAME}
+    <header className={styles.header}>
+      <div className={styles.inner}>
+        <Link href="/" className={styles.brand}>
+          <Image src="/assets/logo.png" width={850} height={832} alt={APP_NAME} preload />
         </Link>
-        <nav aria-label="القائمة الرئيسية">
-          <NavLinks />
-        </nav>
+        <NavLinks />
       </div>
     </header>
   );

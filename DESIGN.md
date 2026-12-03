@@ -1,279 +1,158 @@
-# لقمة \| DESIGN.md
+# LOQMA Design System
 
-> Shared frontend design specification --- v1.1. هذا الملف مرجع ملزم لكلا مطوري الواجهة. جميع النصوص الظاهرة للمستخدم بالعربية الفصحى البسيطة، بينما أسماء الملفات والكود بالإنجليزية.
->
-> v1.1 aligns the technical sections with the approved stack in `CLAUDE.md`: Next.js App Router (not Vite/React Router), with Tailwind CSS, shadcn/ui, Lucide React and Motion as approved UI libraries. Visual identity, tokens, typography, copy and page content are unchanged from v1.0. If this file and `CLAUDE.md` ever disagree, `CLAUDE.md` wins; record the conflict in section 14.
+> مرجع الواجهة المعتمد: Modern Levantine Editorial Design. النصوص المرئية بالعربية، والكود والملفات بالإنجليزية. يحافظ التنفيذ على بنية Next.js App Router الحالية.
 
-## 1. Product & art direction
+## Product and visual direction
 
-لقمة منصة تربط المطاعم والمخابز التي لديها فائض غذائي صالح للاستهلاك بالجمعيات المؤهلة لاستلامه. الهوية تجمع الموثوقية المؤسسية والدفء الإنساني: Warm Editorial Design. استخدم التكوينات التحريرية الواسعة والعناوين الجريئة والرسوم العضوية، مع واجهات تشغيلية هادئة ومنظمة. لا تستخدم صوراً تستدر الشفقة أو تكشف هوية المستفيدين دون إذن. لا تصف الطعام بأنه بقايا أطباق. العبارة المقترحة: «لكل لقمة فرصة أخرى»؛ ليست شعاراً معتمداً نهائياً.
+LOQMA coordinates food donations from restaurants and bakeries to eligible charities. The visual identity should feel warm, editorial, contemporary, and rooted in the Levant through restrained architectural, olive, grain, and bread references. Use generous space, real food imagery where available, and watercolor or gouache artwork supplied with the project. Never use pity-based imagery, expose beneficiaries without consent, describe food as plate leftovers, invent partners or achievements, or claim LOQMA inspects or certifies food safety.
 
-## 2. Technology and non-negotiable rules
+## Technology and architecture
 
-- Next.js App Router + React + TypeScript (the existing `frontend/` app). No Vite, no React Router.
-- UI libraries (approved): **Tailwind CSS v4** (installed and configured), **shadcn/ui**, **Lucide React** and **Motion**. Install shadcn/ui, Lucide React and Motion in `frontend/` when the first component that needs them is built (`npm install <pkg> -w frontend`). shadcn/ui components are added per component into `src/components/ui/` and must use the LOQMA tokens; restyle them to this document, do not keep shadcn's default look. Motion is imported only in Client Components.
-- Arabic only, RTL, Light Mode only. `<html lang="ar" dir="rtl">` is set in `src/app/layout.tsx`; set `color-scheme: light`.
-- Every page has its own route (a folder under `src/app/`); no single-page imitation using anchors for distinct pages.
-- Layouts own navigation (Next.js `layout.tsx` per route group); pages must never render Navbar, Footer, Sidebar or DashboardHeader. One session/auth provider at the root once authentication exists.
-- Reuse shared components and tokens; no per-page themes, inline arbitrary colors, gradients, glassmorphism, heavy shadows or excessive pill shapes.
-- API access only through `src/lib/api/client.ts` (`apiRequest` + Zod schema per endpoint); do not hardcode production metrics or expose secrets. Mock data must be clearly labeled and replaceable.
-- Server Components by default; `'use client'` only for state, effects, events or browser APIs.
+- Frontend: Next.js App Router, React, TypeScript, Tailwind CSS v4, CSS Modules for existing editorial pages, and shared CSS tokens.
+- Backend: separate Express API; browser requests go through `frontend/src/lib/api/client.ts`.
+- Keep Server Components by default. Add `"use client"` only for browser APIs, state, or event handlers.
+- Do not use Vite, React Router, Next.js route handlers as API replacements, or another app architecture.
+- Keep database and business rules in the backend. Do not invent endpoints or represent unavailable data as real.
+- Check the installed package and its local Next.js docs before using framework APIs or adding dependencies.
 
-## 3. Design tokens
+## Brand palette and tokens
 
-The five brand colors are taken directly from the supplied palette. Additional functional colors are proposed for accessibility and semantic states.
+Use this six-color palette as the source of truth. Do not use pure white, pure black, gradients, glass effects, heavy shadows, or unrelated page-specific colors. Functional tints may be derived from these colors when needed for accessible status states.
 
-| Token          | Hex       | Use                                  |
-| -------------- | --------- | ------------------------------------ |
-| slate          | `#3D4B58` | Main text, primary buttons, headings |
-| olive          | `#8EA05D` | Illustrations, decorative blocks     |
-| sun            | `#FED566` | Highlights, hope, impact             |
-| cream          | `#F7EFDB` | Main background                      |
-| teal           | `#518E9B` | Secondary illustration accents       |
-| surface        | `#FFFCF5` | Cards, forms, dashboard panels       |
-| muted          | `#59636B` | Secondary text                       |
-| border         | `#D8D1BF` | Decorative separators                |
-| control-border | `#858779` | Input outlines                       |
-| olive-dark     | `#4B6034` | Accessible green text                |
-| teal-dark      | `#315F69` | Accessible links/info                |
-| danger         | `#A13D35` | Error text                           |
-| warning        | `#78540E` | Warning text                         |
+| Token    | Hex       | Use                                 |
+| -------- | --------- | ----------------------------------- |
+| Ivory    | `#F8F8ED` | Main public background              |
+| Olive    | `#B8BB61` | Natural accents and illustration    |
+| Ochre    | `#AF712D` | Restrained brand emphasis           |
+| Gold     | `#EBA92E` | Highlights and impact accents       |
+| Charcoal | `#31302C` | Text, outlines, and primary actions |
+| Sand     | `#F3CCA2` | Secondary warm surfaces             |
 
-```css
-:root {
-  color-scheme: light;
-  --brand-slate: #3d4b58;
-  --brand-olive: #8ea05d;
-  --brand-sun: #fed566;
-  --brand-cream: #f7efdb;
-  --brand-teal: #518e9b;
-  --background: #f7efdb;
-  --foreground: #3d4b58;
-  --card: #fffcf5;
-  --muted-foreground: #59636b;
-  --border: #d8d1bf;
-  --input: #858779;
-  --primary: #3d4b58;
-  --primary-foreground: #fffcf5;
-  --secondary: #fed566;
-  --secondary-foreground: #3d4b58;
-  --ring: #315f69;
-  --destructive: #a13d35;
-  --radius: 10px;
-  --font-arabic: 'IBM Plex Sans Arabic', sans-serif;
-  --header-height: 72px;
-}
-html {
-  scroll-padding-top: calc(var(--header-height) + 16px);
-}
-body {
-  margin: 0;
-  font-family: var(--font-arabic);
-  background: var(--background);
-  color: var(--foreground);
-}
-@media (max-width: 767px) {
-  :root {
-    --header-height: 64px;
-  }
-}
-```
+Define colors centrally in `frontend/src/styles/tokens.css` and map semantic roles through Tailwind v4 `@theme inline` in `global.css`. Keep compatibility aliases there only where needed by existing CSS Modules. Verify text contrast against the actual surface; do not use gold, sand, or olive as small text unless AA contrast is met.
 
-These tokens live in `frontend/src/styles/tokens.css` (the single source of design tokens) and are mapped to Tailwind in `frontend/src/styles/global.css` (`@theme inline`): use utilities such as `bg-background`, `text-foreground`, `bg-card`, `border-border`, `bg-primary text-primary-foreground`, `text-muted-foreground`, `text-destructive`, `bg-brand-sun`, `text-olive-dark`, `text-teal-dark`, `rounded-control` (8px), `rounded-card` (12px), `max-w-content` (1200px) and `max-w-dashboard` (1440px). Never hardcode hex values or Tailwind's default palette (`bg-blue-500`) in components. Cream dominates public pages; use slate for actions and text, olive for natural imagery, yellow for emphasis and teal sparingly. Suggested visual balance: 60% cream/surface, 20% slate, 10% olive, 5% yellow, 5% teal (not a rigid quota). Do not use white text on olive, yellow or teal without verified contrast. Target WCAG AA: 4.5:1 normal text, 3:1 large text and meaningful control boundaries. Use slate text on yellow and cream; dark variants for green/teal text.
+## Typography
 
-## 4. Typography
+- IBM Plex Sans Arabic for body text, controls, and forms when a local licensed font file is available; otherwise use a system Arabic fallback. Never invent font asset paths.
+- OmnesArabic is for large headings only and only when a licensed local font exists.
+- Do not apply letter spacing to Arabic text.
+- Use one `h1` per page, semantic heading order, natural Arabic line height, and tabular numerals for metrics.
+- Use an LTR isolation span for IDs, phone numbers, and email addresses where required.
 
-IBM Plex Sans Arabic throughout; weights 400, 500, 600, 700 are loaded once in `src/app/layout.tsx` with `next/font/google` (self-hosted by Next.js; the build needs network access to download it once) and exposed as `font-sans`. No letter spacing on Arabic text. Use natural Arabic line heights and avoid forced justification.
+## Layout and responsive behavior
 
-| Style         | Desktop | Mobile | Weight | Line height |
-| ------------- | ------- | ------ | ------ | ----------- |
-| Hero H1       | 64px    | 38px   | 700    | 1.25        |
-| Page H1       | 48px    | 32px   | 700    | 1.35        |
-| H2            | 36px    | 26px   | 700    | 1.4         |
-| H3            | 24px    | 20px   | 600    | 1.45        |
-| Body          | 16px    | 16px   | 400    | 1.8         |
-| Lead          | 20px    | 18px   | 400    | 1.7         |
-| Label         | 14px    | 14px   | 500    | 1.6         |
-| Caption       | 13px    | 13px   | 400    | 1.6         |
-| Impact metric | 64px    | 42px   | 700    | 1.2         |
+- Public content max width: 1200px. Dashboard content max width: 1440px.
+- Gutters: 16px mobile, 24px tablet, 40px desktop.
+- Public section spacing: 80–96px desktop and 48–64px mobile. Dashboard spacing: 24–32px.
+- Breakpoints: 640px, 768px, 1024px, and 1280px; build mobile first.
+- Control radius: 8px. Card and dialog radius: 12px. Use thin borders and no decorative heavy shadows.
+- Use logical CSS properties for RTL. Keep Arabic text uncut and avoid horizontal page overflow.
+- Touch targets are at least 44px. Images keep their aspect ratio and use appropriate `object-fit`.
 
-Use one H1 per page, semantic heading hierarchy, tabular numerals for metrics. Format dates/numbers consistently using Arabic locale; keep IDs, phone numbers and emails in isolated LTR spans where needed.
+## Routing and layouts
 
-## 5. Layout, spacing and responsive design
+The root layout sets `<html lang="ar" dir="rtl">`. Route groups provide layout boundaries without changing public URLs:
 
-- 4px base spacing: 4, 8, 12, 16, 24, 32, 48, 64, 80, 96px.
-- Content max width 1200px; dashboard content may reach 1440px. Horizontal gutters 16px mobile, 24px tablet, 40px desktop.
-- Public section vertical spacing 80--96px desktop, 48--64px mobile. Dashboard sections 24--32px.
-- Radius: controls 8px, cards 12px, dialogs 12px. Thin 1px borders, no decorative shadows. Circular avatars and compact status badges are exceptions.
-- Breakpoints: base \<640px; sm 640px; md 768px; lg 1024px; xl 1280px. Mobile first. (CSS variables cannot be used in media queries; write these values directly.)
-- Food grid: 1 column base, 2 from sm, 3 from lg. Hero: stacked mobile (text first), two columns from lg (text right, illustration left). No fixed content heights that clip Arabic text.
-- Use logical CSS properties (`margin-inline`, `padding-inline`, `inset-inline-start`, `text-align: start`). Sidebar on right. Mirror directional arrows, not universal icons.
-- No horizontal page overflow. Wide data tables use mobile cards or a labeled local scroll region. Touch targets at least 44px. Images responsive with aspect ratio and object-fit.
+| Route                                        | Page                      | Layout               | Owner |
+| -------------------------------------------- | ------------------------- | -------------------- | ----- |
+| `/`                                          | Home                      | Public               | FE1   |
+| `/about`                                     | About                     | Public               | FE1   |
+| `/impact`                                    | Impact                    | Public               | FE1   |
+| `/food`, `/food/[id]`                        | Food browsing and details | Public               | FE2   |
+| `/join`, `/volunteer`, `/login`, `/register` | Join and authentication   | Their agreed layouts | FE2   |
+| `/restaurant`                                | Restaurant dashboard      | Restaurant           | FE1   |
+| `/restaurant/donations`                      | Donations list            | Restaurant           | FE1   |
+| `/restaurant/donations/new`                  | Add donation              | Restaurant           | FE1   |
+| `/restaurant/donations/[id]`                 | Donation details          | Restaurant           | FE1   |
+| `/restaurant/donations/[id]/edit`            | Edit donation             | Restaurant           | FE1   |
+| `/charity/*`, `/profile`                     | Charity and profile pages | Dashboard            | FE2   |
 
-## 6. Layout architecture and routing
+The shared Public layout owns one Navbar, main content landmark, and one Footer. Restaurant pages must not gain a duplicate public header or footer. Do not add a second router or place layout navigation inside individual pages.
 
-Layouts are Next.js [route groups](https://nextjs.org/docs/app/api-reference/file-conventions/route-groups): the folder name in parentheses does not appear in the URL.
+## Navbar and Footer
 
-```text
-src/app/
-├── layout.tsx                 # root: <html lang="ar" dir="rtl">, font, tokens, session provider
-├── not-found.tsx              # standalone 404
-├── (public)/layout.tsx        # Navbar + main + Footer
-├── (auth)/layout.tsx          # brand link + main (no public navigation)
-└── (dashboard)/layout.tsx     # Sidebar + DashboardHeader + main; requires a session
-    ├── restaurant/layout.tsx  # role guard: donor organizations (restaurant/bakery)
-    └── charity/layout.tsx     # role guard: charity
-```
+- Navbar is full width, sticky, opaque ivory, with a thin border and a centered 1200px inner container. Height is 72px desktop and 64px mobile.
+- On desktop show one logo, centered links for الرئيسية، الطعام المتاح، أثرنا، من نحن, plus available sign-in and join actions.
+- On mobile use one accessible menu button, close it on navigation and Escape, and expose `aria-expanded` and `aria-controls`.
+- Mark the current route with `aria-current="page"`; keep visible keyboard focus.
+- Use the supplied LOQMA logo asset in the Navbar and Footer where appropriate.
+- Footer is shared only by Public layout; include brand summary, implemented page links, safety responsibility note, and copyright. Do not invent contact details.
 
-The public layout is never nested around the dashboard or auth layouts. The root layout must not render the Navbar or Footer (move the foundation's Header/Footer into `(public)/layout.tsx` when these layouts are built). Dashboard and role-guard layouts render their children only when allowed and otherwise redirect. A shared profile route sits under the authenticated dashboard layout. Auth state has loading/guest/authenticated states; wait for session restoration before redirecting. Guards in the frontend are for user experience only: the server must enforce roles and verification independently.
-
-### Navbar
-
-Full viewport width, cream opaque background, 1px bottom border, inner max-width container. Sticky (`position: sticky; inset-block-start: 0; z-index: 50`), height 72px desktop/64px mobile. Place directly inside the public layout above main; no overflow/transform ancestor that breaks sticky. Do not render separate desktop and mobile Navbar instances: one component with responsive contents. Logo right, links center, auth/action left. Links: الرئيسية، الطعام المتاح، أثرنا، من نحن. Guest CTA «انضم إلينا» and «تسجيل الدخول»; authenticated users see «لوحة التحكم». Mobile hamburger opens accessible RTL menu; closes on navigation, Escape and selection. Active links via `next/link` + `usePathname()` with `aria-current="page"` (see `components/Header/NavLinks.tsx`). Route changes scroll to top (Next.js default) except intentional restoration. Footer only in the public layout. Dashboard header is sticky within its intended scroll container, sidebar becomes drawer below lg. Never show public Navbar inside dashboard.
-
-### Route registry
-
-| Route                             | Arabic page       | Layout     | Owner |
-| --------------------------------- | ----------------- | ---------- | ----- |
-| `/`                               | الرئيسية          | Public     | FE1   |
-| `/about`                          | من نحن            | Public     | FE1   |
-| `/impact`                         | أثرنا             | Public     | FE1   |
-| `/food`                           | الطعام المتاح     | Public     | FE2   |
-| `/food/[id]`                      | تفاصيل التبرع     | Public     | FE2   |
-| `/join`                           | انضم إلينا        | Public     | FE2   |
-| `/volunteer`                      | تطوع معنا         | Public     | FE2   |
-| `/login`                          | تسجيل الدخول      | Auth       | FE2   |
-| `/register`                       | إنشاء حساب        | Auth       | FE2   |
-| `/restaurant/dashboard`           | لوحة المطعم       | Dashboard  | FE1   |
-| `/restaurant/donations`           | تبرعاتي           | Dashboard  | FE1   |
-| `/restaurant/donations/new`       | إضافة تبرع        | Dashboard  | FE1   |
-| `/restaurant/donations/[id]`      | تفاصيل التبرع     | Dashboard  | FE1   |
-| `/restaurant/donations/[id]/edit` | تعديل التبرع      | Dashboard  | FE1   |
-| `/charity/dashboard`              | لوحة الجمعية      | Dashboard  | FE2   |
-| `/charity/reservations`           | حجوزاتي           | Dashboard  | FE2   |
-| `/charity/reservations/[id]`      | تفاصيل الحجز      | Dashboard  | FE2   |
-| `/profile`                        | الملف الشخصي      | Dashboard  | FE2   |
-| (any unknown URL)                 | الصفحة غير موجودة | standalone | FE1   |
-
-Bakeries use the same donor routes as restaurants (`/restaurant/...`). `/volunteer` and the public access level of `/food` are open decisions (section 14). Admin pages are required by `CLAUDE.md` but are not designed here yet (section 14).
-
-## 7. Shared components
-
-- Button: primary slate/cream, hover darker slate; secondary outlined slate; accent yellow/slate; destructive outlined or solid danger with accessible text. Heights 44/48/52px; clear focus ring, loading and disabled states. No icon-only action without accessible label.
-- Card: surface, 1px border, 12px radius, 16--24px padding. Avoid nested card clutter.
-- FoodCard: real food photo 4:3, title, restaurant, category, quantity + unit, area, pickup deadline, status and «عرض التفاصيل». Same component on Home and /food. No precise private pickup address in public listing. Fallback illustration if image missing.
-- RestaurantCard: logo/name, confirmed donated meals, area; no fake rankings. Count only quantities whose receipt the charity confirmed.
-- Input/Select/Textarea: visible label above, required marker, helper/error text below, 44px minimum height. Do not rely on placeholder. Validate on client and server; show the server's Arabic field messages.
-- StatusBadge: text plus optional icon, never color alone. Available «متاح» olive-dark on pale green; Reserved «محجوز» teal-dark on pale teal; Collected «تم الاستلام» olive-dark on pale green; Cancelled «ملغى» danger on pale red; Expired «انتهت المهلة» muted on neutral. Pending verification «قيد التحقق» warning on pale yellow. Map actual backend enums in one file.
-- Dialog: centered desktop, accessible mobile sizing; focus trap, Escape, restore focus (shadcn/ui Dialog). Confirm cancellation and handover; do not confirm destructive actions silently.
-- LoadingState: skeleton matching layout, reduced-motion friendly. EmptyState: concise explanation and relevant CTA. ErrorState: Arabic error and retry (build on the existing `AsyncContent`). Toast: feedback after confirmed server response; never sole source of critical errors.
-- Accordion: FAQ with keyboard controls and aria-expanded (shadcn/ui Accordion). Icon system: Lucide, 20--24px, consistent stroke.
-
-## 8. Public pages
+## Public pages
 
 ### Home
 
-1. Hero: text right, large editorial illustration left. Suggested headline «لكل لقمة فرصة أخرى». CTA «تبرع بالطعام» routes to donor registration or donation form according to auth; secondary «استعرض الطعام» routes to /food.
-2. Impact summary: actual confirmed meals, active restaurants and charities; link /impact.
-3. How it works: تبرع، احجز، استلم. Three clear steps.
-4. Top contributing restaurants: up to 3, ranked by confirmed meal count in a stated period. Do not incentivize producing excess food.
-5. Available food preview: up to 3 FoodCards, «عرض جميع التبرعات» to /food.
-6. FAQ: eligibility, safety, pickup and cancellation.
-7. Volunteer CTA: «كن جزءاً من الأثر» to /volunteer (pending section 14).
-8. Shared Footer.
+Use an editorial hero with text on the right, supplied or project-native illustration on the left, a clear donation CTA, and food browsing CTA. Follow it with a concise platform introduction, the three steps (عرض، حجز، استلام), an impact summary using the reusable impact component, up to three real featured restaurants or food listings only if supported by API data, FAQ, volunteer CTA, and the shared Footer. Hide data-driven sections or show an honest unavailable/empty state when their API data is missing. Never use mock metrics as real results.
 
 ### About
 
-Story, problem, mission, values, safety principles, team and join CTA. Editorial typography, restrained illustration, no fabricated partner logos or claims.
+Explain the story, problem, mission, vision, values, and food-safety responsibilities without fabricated history, partners, or achievements. Do not show the removed buttons «تعرّف على لقمة»، «الانضمام»، or «كيف نحتسب الأثر؟», and do not add replacement buttons merely to fill space.
 
-### Food / Food details
+### Impact
 
-Search, filters by category/area/quantity, responsive card grid. Details include preparation/storage information, allergens if known, pickup window, quantity/unit and status. Unknown allergens must not be labeled allergen-free. Show the responsibility notice: the donor is responsible for the information it publishes, the charity checks the food at pickup, and LOQMA does not inspect or certify food safety (no "safe" or "certified" badges). Only verified eligible charity can reserve; guests prompted to login with safe return path. Handle expired/unavailable/409 conflicts and refresh data. No booking success before API confirms.
+This is an immersive editorial scene, not a dashboard. Its content has exactly three visible elements: a large confirmed-meal count (or an honest unavailable state), one panoramic landscape with one symbolic architecture layer, and one Arabic sentence. Do not add cards, charts, headings, descriptions, CTAs, or lists inside the page content.
 
-### Join / Volunteer
+Use a configurable `IMPACT_LEVELS` constant in one module:
 
-Join page: restaurant, bakery, charity and volunteer choices. Volunteer form is an interest request only, not a logistics account. Ask minimal contact information and availability; provide consent and submission feedback. Do not promise transport services not implemented. (Volunteer scope pending, section 14.)
+| Confirmed meals today | Scene                |
+| --------------------: | -------------------- |
+|                     0 | Empty landscape      |
+|                  1–49 | House                |
+|                50–249 | Residential building |
+|              250–2499 | Village              |
+|                 2500+ | City                 |
 
-### Auth
+These are symbolic scale cues, not claims about actual people, buildings, villages, or cities served. Use only confirmed received quantity and the backend's day boundary. Never convert weight or pieces to meals without a documented method. Missing data is not zero.
 
-Simple centered form on cream, no duplicate public navigation. Role selection on register, Arabic labels/errors, password visibility toggle, pending verification state, preserve session on refresh. No public role switching after authentication unless backend explicitly supports it. No admin registration.
+The API contract currently exposes only health endpoints; it does not provide impact totals. Until an approved endpoint exists, the component must show unavailable data, not a fabricated number or zero scene. Do not add an endpoint in the frontend.
 
-## 9. Impact page --- signature experience
+`DailyImpactAnimation` is reusable on Home and Impact. It accepts an explicit meal value or loading/error/unavailable state; supports responsive layouts, missing assets, and reduced motion; and runs its entrance and count-up once on intersection. With reduced motion or no observer support, show the final state immediately. No continuous loops, particles, bounce, or camera effects.
 
-Visual reference: spring picnic editorial illustration; broad landscape, tiny human figures, organic silhouettes, hand-painted gouache/paper texture, olive grass, warm yellow sunlight, muted teal sky and cream negative space. Inspired by the reference mood, not a literal copy. No stock corporate vector people, 3D renders or pity-based imagery.
+### Impact asset inventory
 
-Layout: large title and period label, animated confirmed-meal counter, panoramic scene, explanatory comparison, supporting metrics, trend chart, CTA. Scene is driven by confirmed meal counts for the selected period (default today, clearly labeled). Illustrations may use layered SVG/PNG/WebP assets. Keep text outside raster images. Suggested thresholds (illustrative, adjustable):
+Original files are preserved in the root `images/` directory. Derived delivery assets may be copied/converted into `frontend/public/assets/` without deleting the sources. Current supplied artwork maps as follows:
 
-| Confirmed meals | Scene                      | Copy                                       |
-| --------------- | -------------------------- | ------------------------------------------ |
-| 0               | Quiet empty garden table   | كل لقمة تبدأ بخطوة                         |
-| 1--9            | Small family table         | كمية تكفي لتقديم وجبات لعدد من الأشخاص     |
-| 10--49          | Several shared tables      | ما يكفي لتقديم {count} وجبة                |
-| 50--299         | Community garden gathering | ما يكفي لتقديم {count} وجبة في لقاء مجتمعي |
-| 300+            | Wide community landscape   | ما يكفي لتقديم وجبة لـ{count} شخصاً         |
+| Target                  | Supplied source                       |
+| ----------------------- | ------------------------------------- |
+| `impact/landscape.webp` | Watercolor landscape JPEG             |
+| `impact/house.webp`     | Traditional house JPEG                |
+| `impact/building.webp`  | Apartment building JPEG               |
+| `impact/village.webp`   | Transparent low-rise architecture PNG |
+| `impact/city.webp`      | Transparent townscape PNG             |
+| `logo.png`              | LOQMA wordmark PNG                    |
 
-These are illustrative comparisons, not proof of distribution or unique beneficiaries. "Confirmed" means quantities whose receipt the charity confirmed; reserved or handed-over-but-unconfirmed quantities never count. Only use person equivalence for actual single-serving meals; never convert kilograms or bread pieces to meals without a documented method. Never claim a camp was fed without verified distribution records. Show collected meals, kilograms and partner counts separately. Missing data is not zero. Demo numbers must be labeled «بيانات تجريبية».
+No lit architecture variants were supplied (`house-lit.webp`, `building-lit.webp`, `village-lit.webp`, `city-lit.webp`). Do not invent these assets; use an in-place CSS crossfade/tint derived from the existing image and document the missing source variants. Keep each source's intrinsic ratio and transparency.
 
-Animation starts automatically once data and scene are ready on page entry, not on scroll. Suggested sequence: background fade 300ms; counter 900ms; people/table layers stagger 60--100ms; caption fade. Total about 1.5--2s; play once per entry, no endless looping. If data changes, update scene/counter smoothly without replaying the entire page. Reduced motion shows final scene and final count immediately. Keep mobile crop safe or use a dedicated mobile composition. Use static scene fallback if assets/time unavailable. No animation should block interaction or hide meaningful data.
+## Restaurant pages
 
-## 10. Dashboard design
+Keep dashboards calm, operational, and readable. Provide page heading, honest API state, quick navigation, listing status and actions only when supported. Donation list, add, details, and edit screens must align to the actual backend contract and centralized API client. Do not present a nonfunctional form or invented endpoint as working. Preserve entered values on supported edits, show loading/empty/error/success states, and explain unavailable API functionality plainly.
 
-Same font and palette, calmer surface-heavy design. Right sidebar \~248px desktop, mobile drawer; header contains page title/account controls. Use functional cards and tables, not editorial hero art. Clear page heading, primary action, summary metrics, main content. Restaurant/bakery: add/edit donation, list, details, handover confirmation. Charity: dashboard, browse via /food, reservations, cancellation and receipt confirmation (actual received quantity). Profile shared. Forms include food name/category, quantity and unit, number of people served, preparation/storage details when known, pickup deadline, ingredients, allergens/unknown state, location and a real food photo (required by `CLAUDE.md`), according to the API contract. State transitions and permissions are server-authoritative. Count impact only after the charity confirms receipt. Admin dashboard: see section 14.
+Current backend contract contains no auth or donation routes. Restaurant screens may present structured unavailable states and navigation, but must not fake listings, accept information that is silently discarded, or imply that a submission succeeded.
 
-## 11. Motion, imagery and copy
+## Images and assets
 
-- Other pages: subtle opacity/translate 8--12px entrance, 150--250ms interaction, 250--400ms page content entrance. Avoid animating entire layouts or sticky header; no scroll hijacking, parallax or continuous decoration. Use Tailwind transitions for simple interactions and Motion for orchestrated sequences (impact page).
-- Honor `prefers-reduced-motion` for CSS (handled globally in `styles/global.css`, plus Tailwind's `motion-reduce:` variant) and Motion (`useReducedMotion`); no flashing. Keep keyboard focus visible during transitions.
-- Real food photos for listings; consistent crop, accurate depiction, optimized WebP where possible (accepted uploads: JPEG, PNG, WebP up to 2 MB). Hero and impact use bespoke editorial illustrations. Decorative images alt=""; meaningful images Arabic alt text. Lazy-load below-fold images; reserve image dimensions to avoid layout shift.
-- Voice: simple humane Modern Standard Arabic. Examples: «أضف تبرعاً»، «احجز التبرع»، «تأكيد الاستلام»، «لم يتم العثور على تبرعات متاحة»، «تعذر تحميل البيانات. حاول مجدداً». Avoid English UI labels, exaggerated promises and stigmatizing terms.
+- Use supplied files; do not add stock or generated replacement imagery without approval.
+- Preserve original assets. Use `next/image` for raster page images and provide meaningful Arabic alt text, intrinsic dimensions, responsive `sizes`, and lazy loading below the fold.
+- Treat decorative scene layers as decorative (`alt=""`). Preserve transparent PNG alpha.
+- Check local paths and dimensions. Never leave broken image sources.
 
-## 12. Ownership and implementation
+## Accessibility, states, and motion
 
-Folders follow the existing frontend foundation (`frontend/src/`):
+- Arabic RTL throughout; semantic landmarks and headings, visible focus, keyboard operation, and adequate contrast.
+- Provide honest loading, empty, error, success, and unavailable states. Missing data is never rendered as zero.
+- Respect `prefers-reduced-motion`. Prefer CSS transitions for local feedback and IntersectionObserver/Web Animations for a one-time reveal. Do not add a motion dependency when CSS or the platform suffices.
+- Animate opacity and transform only; never hide content when JS or animation support is missing.
+- Keep motion short and interruptible. No scroll hijacking, autoplay carousels, or decorative continuous movement.
 
-```text
-app/                         # routes and layouts (FE1 owns the root layout and route-group setup)
-  (public)/                  # layout FE1; home, about, impact FE1; food, join, volunteer FE2
-  (auth)/                    # layout and login/register FE2
-  (dashboard)/               # layout FE2; restaurant/ FE1; charity/, profile/ FE2
-components/ui/               # shadcn/ui primitives restyled to LOQMA tokens (Button, Input, Dialog…)
-components/shared/           # FoodCard, StatusBadge, states (FE2)
-components/public/           # Navbar, Footer (FE1)
-components/dashboard/        # Sidebar, DashboardHeader (FE2)
-features/home/ about/ impact/ restaurant/              # FE1
-features/auth/ food/ charity/ join/ volunteer/ profile/ # FE2
-lib/api/                     # client.ts (shared, the only fetch) + one function per endpoint
-lib/hooks/                   # useAsync and shared hooks
-lib/session/                 # session/auth context provider (FE2)
-types/                       # shared types; API types inferred from Zod schemas
-styles/                      # tokens.css and global.css (FE1)
-public/                      # static illustrations and images served as-is
-```
+## FE1 / FE2 / Backend ownership
 
-Page-only components stay next to their route in `_components/`. Work from `develop`: FE1 on `feature/frontend-public-restaurant`, FE2 on `feature/frontend-auth-charity`. Agree on types, the API contract (`docs/API-CONTRACT.md`), auth strategy, component props and routes before branching. The route-group owner (FE1) creates placeholder pages for both sets of routes, replaced by the owners during integration. FE2 delivers FoodCard and the dashboard layout early; FE1 consumes them, never duplicates. One commit per coherent task, PR to `develop`, `npm run check` passing before merging, test before `main`. Coordinate any shared-file changes with their owner. Prioritize end-to-end donation/reservation/collection before secondary pages and elaborate animation.
+FE1 owns Public layout, Navbar, Footer, Home, About, Impact, restaurant routes, global styles, and design tokens. FE2 owns authentication, food browsing/details, charity, reservations, join, volunteer, profile, and its shared components. Backend owns API contracts and business logic.
 
-## 13. Acceptance checklist
+Do not change FE2 or backend-owned files as part of FE1 work. Inspect shared-file effects before changing them, keep edits narrow, and coordinate when a shared API or component contract must change. Preserve existing routes, security, and behavior.
 
-- [ ] Every route is independent and deep links work on refresh in the deployed app (native to Next.js routing; no SPA fallback needed).
-- [ ] Exactly one public Navbar on public pages, none on dashboard/auth; one dashboard header on dashboard pages.
-- [ ] Sticky header remains visible while scrolling; mobile menu closes on navigation; no overlap or clipped content.
-- [ ] Arabic RTL everywhere, including dialogs, dropdowns, charts and validation messages.
-- [ ] Test 360, 390, 768, 1024 and 1440px; no horizontal page overflow; keyboard navigation and visible focus.
-- [ ] Shared tokens and font applied; no dark mode, no decorative shadows; contrast verified on actual rendered components.
-- [ ] Loading, empty, error, expired, pending verification and unauthorized states tested.
-- [ ] Login survives refresh; correct role redirects; backend enforces permissions and prevents double booking.
-- [ ] Donation appears in listing; reservation and handover update server state; impact changes only after the charity confirms receipt.
-- [ ] Impact auto-animation and reduced-motion fallback work; all figures clearly distinguish demo vs real data.
-- [ ] Food-safety responsibility notice shown on listing details and in the pickup flow.
-- [ ] No broken links, console errors, duplicated components or untranslated UI; `npm run check` succeeds.
+## Definition of done
 
-## 14. Open decisions
-
-Logo artwork, final slogan, actual illustration assets, backend endpoints/enums, verification workflow, precise metric definitions and deployment host are not yet confirmed. The supplementary tokens, responsive sizes, scene thresholds and timings in this document are proposed implementation defaults, not validated business or safety rules. Confirm them together; do not invent backend functionality or food-safety guarantees.
-
-Points that need a team decision before they are built (v1.0 of this file and `CLAUDE.md` differ or are silent):
-
-1. **Admin pages.** `CLAUDE.md` requires admin functions (organization review, monitoring listings and reservations, reports and moderation). v1.0 said "no admin dashboard in current MVP". Decide the admin UI routes, layout and owner.
-2. **Volunteer page.** `/volunteer` and the volunteer choice on `/join` are not in the approved MVP actors (restaurant, bakery, charity, admin) and have no backend. Confirm scope or remove.
-3. **Public food browsing.** v1.0 makes `/food` and `/food/[id]` public; `CLAUDE.md` says approved charities browse listings. Decide what guests may see (e.g. summary without pickup details) and document it in the API contract.
-4. **Quantity units.** v1.0 uses "quantity + unit" and kilograms; `CLAUDE.md` models meal quantity and the number of people served. Agree units with the backend before building forms and impact figures.
+- Public content remains Arabic-first, RTL, responsive, and keyboard accessible.
+- No invented API, production metric, partner, safety certification, or success state.
+- Impact thresholds are centralized; confirmed receipt is distinct from listing/reservation/handover.
+- Supplied image paths, dimensions, transparency, and missing assets are accounted for.
+- Run the actual package scripts relevant to the changes and report exact outcomes. Inspect `git status` and the diff; do not commit or push unless the user has explicitly requested it.
