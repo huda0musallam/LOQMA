@@ -7,12 +7,13 @@ interface StoredOrganization {
   name: string;
   type: string;
   status: string;
-  phone: string;
-  governorate: string;
-  district: string;
+  phone: string | null;
+  governorate: string | null;
+  district: string | null;
   neighborhood: string | null;
-  address: string;
+  address: string | null;
   buildingDetails: string | null;
+  profileCompletedAt: Date | null;
   createdAt: Date;
   users: { id: string; fullName: string; email: string }[];
 }
@@ -50,18 +51,17 @@ vi.mock('./organizations.repository.js', () => ({
         .filter((organization) => !status || organization.status === status)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       // Like the real query, the list selects the summary columns only.
-      const items = matching
-        .slice(skip, skip + take)
-        .map(({ id, name, type, status: current, phone, governorate, district, createdAt }) => ({
-          id,
-          name,
-          type,
-          status: current,
-          phone,
-          governorate,
-          district,
-          createdAt,
-        }));
+      const items = matching.slice(skip, skip + take).map((organization) => ({
+        id: organization.id,
+        name: organization.name,
+        type: organization.type,
+        status: organization.status,
+        profileCompletedAt: organization.profileCompletedAt,
+        phone: organization.phone,
+        governorate: organization.governorate,
+        district: organization.district,
+        createdAt: organization.createdAt,
+      }));
       return { items, total: matching.length };
     },
     findDetail: async (id: string) => {
@@ -81,7 +81,12 @@ vi.mock('./organizations.repository.js', () => ({
     },
     findStatus: async (id: string) => {
       const organization = store.organizations.find((candidate) => candidate.id === id);
-      return organization ? { status: store.staleStatus ?? organization.status } : null;
+      return organization
+        ? {
+            status: store.staleStatus ?? organization.status,
+            profileCompletedAt: organization.profileCompletedAt,
+          }
+        : null;
     },
     changeStatus: async (_tx: unknown, id: string, from: string, to: string) => {
       const organization = store.organizations.find(
@@ -151,12 +156,25 @@ function seedOrganization(overrides: Partial<StoredOrganization> = {}): StoredOr
     neighborhood: null,
     address: 'شارع الزاهرة، قرب الجامع',
     buildingDetails: null,
+    profileCompletedAt: new Date('2026-12-01T10:30:00.000Z'),
     createdAt: new Date('2026-12-01T10:00:00.000Z'),
     users: [{ id: crypto.randomUUID(), fullName: 'سلمى الأحمد', email: 'owner@example.com' }],
     ...overrides,
   };
   store.organizations.push(organization);
   return organization;
+}
+
+/** An organization as registration leaves it: the member has not completed the profile. */
+function seedIncomplete(): StoredOrganization {
+  return seedOrganization({
+    type: 'DONOR',
+    phone: null,
+    governorate: null,
+    district: null,
+    address: null,
+    profileCompletedAt: null,
+  });
 }
 
 function decide(id: string, body: object, cookie = ADMIN_COOKIE) {
@@ -222,12 +240,33 @@ describe('GET /api/admin/organizations', () => {
         name: 'الأحدث',
         type: 'RESTAURANT',
         status: 'PENDING',
+        profileCompleted: true,
         phone: '+963944123456',
         governorate: 'DAMASCUS',
         district: 'الميدان',
         createdAt: '2026-12-02T10:00:00.000Z',
       },
       expect.objectContaining({ id: older.id, name: 'الأقدم' }),
+    ]);
+  });
+
+  it('shows an organization whose profile is not completed, without details', async () => {
+    const organization = seedIncomplete();
+
+    const response = await request(app).get('/api/admin/organizations').set('Cookie', ADMIN_COOKIE);
+
+    expect(response.body.data.items).toEqual([
+      {
+        id: organization.id,
+        name: 'مطعم الشام',
+        type: 'DONOR',
+        status: 'PENDING',
+        profileCompleted: false,
+        phone: null,
+        governorate: null,
+        district: null,
+        createdAt: '2026-12-01T10:00:00.000Z',
+      },
     ]);
   });
 
@@ -288,6 +327,7 @@ describe('GET /api/admin/organizations/:id', () => {
       name: 'مطعم الشام',
       type: 'RESTAURANT',
       status: 'REJECTED',
+      profileCompleted: true,
       phone: '+963944123456',
       governorate: 'DAMASCUS',
       district: 'الميدان',
@@ -349,6 +389,36 @@ describe('PATCH /api/admin/organizations/:id/status', () => {
         reason: null,
       }),
     ]);
+  });
+
+  it('refuses to approve an organization whose profile is not completed', async () => {
+    const organization = seedIncomplete();
+
+    const response = await decide(organization.id, { status: 'APPROVED' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatchObject({
+      code: 'PROFILE_INCOMPLETE',
+      message: 'لا يمكن اعتماد منظمة لم تستكمل بياناتها بعد.',
+    });
+    expect(organization.status).toBe('PENDING');
+    expect(store.actions).toHaveLength(0);
+  });
+
+  it('can still reject an organization whose profile is not completed', async () => {
+    const organization = seedIncomplete();
+
+    const response = await decide(organization.id, {
+      status: 'REJECTED',
+      reason: 'حساب غير حقيقي.',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      status: 'REJECTED',
+      profileCompleted: false,
+      address: null,
+    });
   });
 
   it('rejects a pending organization with a reason', async () => {

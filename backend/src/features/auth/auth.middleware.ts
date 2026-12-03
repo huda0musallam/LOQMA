@@ -50,12 +50,21 @@ export function requireRole(...roles: authService.AuthUser['role'][]): RequestHa
 }
 
 /**
- * Allows only members of an organization that an admin approved; responds
- * 403 ORGANIZATION_NOT_APPROVED otherwise. Use after `authenticate` and `requireRole` on
- * routes for organization members.
+ * Allows only members of an organization whose profile is completed and that an admin approved.
+ * Responds 403 PROFILE_INCOMPLETE when the member still has to complete the profile (the
+ * frontend sends them to the completion form), 403 ORGANIZATION_NOT_APPROVED otherwise. Use after
+ * `authenticate` and `requireRole` on routes for organization members.
  */
 export const requireApprovedOrganization: RequestHandler = (_req, res, next) => {
-  if (currentUser(res).organization?.status !== 'APPROVED') {
+  const user = currentUser(res);
+  if (!user.profileCompleted) {
+    throw new HttpError(
+      403,
+      'PROFILE_INCOMPLETE',
+      'أكمل بيانات حسابك أولاً لتتمكن من تنفيذ هذا الإجراء.',
+    );
+  }
+  if (user.organization?.status !== 'APPROVED') {
     throw new HttpError(
       403,
       'ORGANIZATION_NOT_APPROVED',

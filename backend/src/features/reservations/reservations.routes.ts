@@ -25,7 +25,8 @@ export const reservationsRouter = Router();
 reservationsRouter.use(noStore, authenticate);
 
 const charity = requireRole('CHARITY');
-const donor = requireRole('RESTAURANT', 'BAKERY');
+// DONOR: a donor whose profile is not completed. See listings.routes.ts.
+const donor = requireRole('DONOR', 'RESTAURANT', 'BAKERY');
 
 reservationsRouter.post(
   '/',
@@ -39,7 +40,7 @@ reservationsRouter.post(
 
 // Declared before '/:id' so that "my" is not read as an id. The role check is registered on its
 // own: in one call TypeScript would type `req.query` from it, not from validate().
-reservationsRouter.get('/my', requireRole('CHARITY', 'RESTAURANT', 'BAKERY'));
+reservationsRouter.get('/my', requireRole('CHARITY', 'DONOR', 'RESTAURANT', 'BAKERY'));
 reservationsRouter.get('/my', validate({ query: myReservationsQuerySchema }), async (req, res) => {
   sendData(res, await reservationsService.listMine(currentUser(res), req.query));
 });

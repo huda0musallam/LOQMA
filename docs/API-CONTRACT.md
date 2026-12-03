@@ -31,21 +31,29 @@ The session lives in an `HttpOnly` cookie named `loqma_session` (7 days, `SameSi
 in production). The browser stores and sends it; frontend code never reads it and stores no token.
 Send every request with `credentials: 'include'` (the API client already does).
 
-| Method | Path                 | Auth    | Request (body) | Success                                | Errors                                                                      |
-| ------ | -------------------- | ------- | -------------- | -------------------------------------- | --------------------------------------------------------------------------- |
-| POST   | `/api/auth/register` | none    | `RegisterBody` | `201 { data: AuthUser }` + cookie      | `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_EXISTS`, `429 TOO_MANY_REQUESTS` |
-| POST   | `/api/auth/login`    | none    | `LoginBody`    | `200 { data: AuthUser }` + cookie      | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `429 TOO_MANY_REQUESTS`  |
-| POST   | `/api/auth/logout`   | none    | none           | `204`, session revoked, cookie cleared | none (succeeds without a session too)                                       |
-| GET    | `/api/auth/me`       | session | none           | `200 { data: AuthUser }`               | `401 UNAUTHENTICATED`                                                       |
+| Method | Path                 | Auth    | Request (body) | Success                                | Errors                                                                               |
+| ------ | -------------------- | ------- | -------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
+| POST   | `/api/auth/register` | none    | `RegisterBody` | `201 { data: AuthUser }` + cookie      | `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_EXISTS`, `429 TOO_MANY_REQUESTS`          |
+| POST   | `/api/auth/login`    | none    | `LoginBody`    | `200 { data: AuthUser }` + cookie      | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `429 TOO_MANY_REQUESTS`           |
+| POST   | `/api/auth/logout`   | none    | none           | `204`, session revoked, cookie cleared | none (succeeds without a session too)                                                |
+| GET    | `/api/auth/me`       | session | none           | `200 { data: AuthUser }`               | `401 UNAUTHENTICATED`                                                                |
+| PUT    | `/api/auth/profile`  | session | `ProfileBody`  | `200 { data: AuthUser }`               | `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `409 PROFILE_LOCKED` |
 
 ```ts
+// Step 1, the registration form: nothing else is asked.
 type RegisterBody = {
-  fullName: string; // 2 to 100
+  fullName: string; // the person in charge, 2 to 100
   organizationName: string; // 2 to 150
   email: string; // valid and unused; trimmed and lower-cased by the API, max 254
   password: string; // 8 to 128
+  accountType: 'DONOR' | 'CHARITY'; // food donor, or charity
+};
+
+// Step 2, after sign-in: the details that complete the account.
+type ProfileBody = {
+  // Required for a DONOR account; not accepted for a CHARITY account.
+  establishmentType?: 'RESTAURANT' | 'BAKERY';
   phone: string; // Syrian number, see below
-  role: 'RESTAURANT' | 'BAKERY' | 'CHARITY'; // the organization type
   governorate: Governorate;
   district: string; // city or district, 1 to 80
   neighborhood?: string | null; // max 80
@@ -59,17 +67,22 @@ type AuthUser = {
   id: string; // UUID
   fullName: string;
   email: string;
-  role: 'RESTAURANT' | 'BAKERY' | 'CHARITY' | 'ADMIN';
+  // DONOR: a food donor that has not chosen its establishment type yet, so its profile is not
+  // completed. Completing the profile turns it into RESTAURANT or BAKERY.
+  role: 'DONOR' | 'RESTAURANT' | 'BAKERY' | 'CHARITY' | 'ADMIN';
+  accountType: 'DONOR' | 'CHARITY' | null; // the choice made at registration; null for ADMIN
+  profileCompleted: boolean; // false until PUT /api/auth/profile succeeds; true for ADMIN
   // null only when role is ADMIN.
   organization: {
     id: string; // UUID
     name: string;
     status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
-    phone: string; // normalized, e.g. +963944123456
-    governorate: Governorate;
-    district: string;
+    // The next four are null until the profile is completed.
+    phone: string | null; // normalized, e.g. +963944123456
+    governorate: Governorate | null;
+    district: string | null;
+    address: string | null;
     neighborhood: string | null;
-    address: string;
     buildingDetails: string | null;
   } | null;
 };
@@ -91,9 +104,20 @@ type Governorate =
   | 'QUNEITRA';
 ```
 
-- Registration creates the user and its organization together and signs the user in. A new
-  organization starts as `PENDING`. `ADMIN` is not accepted as a `role`: there is no public admin
-  registration.
+- **Registration in two steps.** `POST /api/auth/register` creates the user and its
+  organization with the five fields of `RegisterBody` and signs the user in. The organization
+  starts as `PENDING` with `profileCompleted: false`. There is no public admin registration.
+- **An account whose profile is not completed** can sign in, read its session and browse the
+  public donations. It cannot publish or edit a donation, upload a photo, reserve or confirm a
+  handover: these answer `403 PROFILE_INCOMPLETE` (send the user to the completion form). An
+  admin cannot approve it either (`409 PROFILE_INCOMPLETE`). Its own lists (`/my`) are empty.
+- **`PUT /api/auth/profile`** stores the details of `ProfileBody` and sets
+  `profileCompleted: true`; for a donor it also sets `role` to the chosen `establishmentType`.
+  The review status is untouched: the organization stays `PENDING` until an admin decides.
+  It can be sent again to correct the details while the organization is still `PENDING`;
+  after a review decision it answers `409 PROFILE_LOCKED`. An admin gets `403 FORBIDDEN`.
+  A donor must send `establishmentType`; a charity must not (`400 VALIDATION_ERROR` on
+  `body.establishmentType` in both cases).
 - Unknown keys in a body are rejected with `400 VALIDATION_ERROR`. Validation `details` use the
   body path, e.g. `{ "path": "body.phone", "message": "…" }`.
 - `phone` accepts `+963…`, `00963…`, `963…` or the local `0…` form, with spaces, dashes or
@@ -104,8 +128,8 @@ type Governorate =
 - Rate limits per IP: login 20 requests / 15 minutes, registration 10 requests / hour
   (`429 TOO_MANY_REQUESTS` with a `Retry-After` header).
 - Responses under `/api/auth` carry `Cache-Control: no-store`.
-- Enum values (`role`, `status`, `governorate`) are English constants; the frontend shows the
-  Arabic labels.
+- Enum values (`role`, `accountType`, `status`, `governorate`) are English constants; the
+  frontend shows the Arabic labels.
 
 ## Organization review (`/api/admin/organizations`)
 
@@ -124,17 +148,19 @@ type OrganizationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 type OrganizationSummary = {
   id: string;
   name: string;
-  type: 'RESTAURANT' | 'BAKERY' | 'CHARITY';
+  type: 'DONOR' | 'RESTAURANT' | 'BAKERY' | 'CHARITY'; // DONOR: type not chosen yet
   status: OrganizationStatus;
-  phone: string;
-  governorate: Governorate;
-  district: string;
+  profileCompleted: boolean;
+  // null until the profile is completed.
+  phone: string | null;
+  governorate: Governorate | null;
+  district: string | null;
   createdAt: string; // ISO 8601
 };
 
 type OrganizationDetail = OrganizationSummary & {
   neighborhood: string | null;
-  address: string;
+  address: string | null; // null until the profile is completed
   buildingDetails: string | null;
   users: { id: string; fullName: string; email: string }[];
   // Review decisions, newest first.
@@ -157,6 +183,8 @@ type ReviewDecision = {
 - Allowed decisions: `PENDING` → `APPROVED` or `REJECTED`; `APPROVED` → `SUSPENDED`;
   `REJECTED` → `APPROVED`; `SUSPENDED` → `APPROVED`. Anything else, or a status that changed since
   the page was loaded, gives `409 INVALID_ORGANIZATION_STATUS`.
+- An organization whose profile is not completed cannot be approved: `409 PROFILE_INCOMPLETE`.
+  It can still be rejected.
 - Every decision is recorded with the admin, the time and the reason, and appears in `history`.
 - Admin accounts are created with a server-side script (see [architecture.md](architecture.md)),
   never through the API.
@@ -253,8 +281,9 @@ type UpdateDonation = Partial<CreateDonation>;
   the reservation parties only, with the reservation.
 - **`/my`:** the caller's organization's donations in every status, newest first. It works for an
   organization that is not approved too (it sees its history; it cannot publish).
-- **Publishing** needs an `APPROVED` organization, otherwise `403 ORGANIZATION_NOT_APPROVED`. A
-  charity or an admin gets `403 FORBIDDEN`.
+- **Publishing** needs a completed profile (`403 PROFILE_INCOMPLETE` otherwise) and an
+  `APPROVED` organization (`403 ORGANIZATION_NOT_APPROVED` otherwise). A charity or an admin
+  gets `403 FORBIDDEN`. The same holds for editing and for uploading a photo.
 - **Editing** is allowed only while the donation is `AVAILABLE` or `RESERVED`
   (`409 INVALID_DONATION_STATUS` otherwise) and only by the organization that published it
   (`403 FORBIDDEN`). `totalQuantity` cannot go below what is already reserved

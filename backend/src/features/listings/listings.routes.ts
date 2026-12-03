@@ -30,7 +30,9 @@ export const donationsRouter = Router();
 // reservations, so nothing here may be cached.
 donationsRouter.use(noStore);
 
-const donor = requireRole('RESTAURANT', 'BAKERY');
+// DONOR is a donor that has not chosen its establishment type yet: it passes the role check and
+// is stopped, where it matters, by requireApprovedOrganization (403 PROFILE_INCOMPLETE).
+const donor = requireRole('DONOR', 'RESTAURANT', 'BAKERY');
 
 // The photo is sent as the raw request body. Every content type is read as bytes (JSON was
 // already parsed by the app and is refused by the service); the type is decided from the

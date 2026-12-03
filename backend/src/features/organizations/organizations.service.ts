@@ -31,12 +31,18 @@ function invalidStatus(): HttpError {
   );
 }
 
+/** The API shape: whether the profile is completed, not when. */
+function present<T extends { profileCompletedAt: Date | null }>(record: T) {
+  const { profileCompletedAt, ...organization } = record;
+  return { ...organization, profileCompleted: profileCompletedAt !== null };
+}
+
 export async function list(query: ListOrganizationsQuery) {
   const { items, total } = await organizationsRepository.list({
     status: query.status,
     ...toSkipTake(query.page, query.pageSize),
   });
-  return { items, page: query.page, pageSize: query.pageSize, total };
+  return { items: items.map(present), page: query.page, pageSize: query.pageSize, total };
 }
 
 export async function getDetail(id: string) {
@@ -44,7 +50,7 @@ export async function getDetail(id: string) {
   if (!record) throw notFound();
 
   const { adminActions, ...organization } = record;
-  return { ...organization, history: adminActions };
+  return { ...present(organization), history: adminActions };
 }
 
 /** Applies an admin's review decision and records it; both happen or neither does. */
@@ -52,6 +58,11 @@ export async function decide(adminId: string, organizationId: string, decision: 
   const current = await organizationsRepository.findStatus(organizationId);
   if (!current) throw notFound();
   if (!ALLOWED_DECISIONS[current.status].includes(decision.status)) throw invalidStatus();
+  // There is nothing to review yet: no establishment type, phone or address. A completed profile
+  // never becomes incomplete again, so this check cannot be overtaken by a concurrent request.
+  if (decision.status === 'APPROVED' && current.profileCompletedAt === null) {
+    throw new HttpError(409, 'PROFILE_INCOMPLETE', 'لا يمكن اعتماد منظمة لم تستكمل بياناتها بعد.');
+  }
 
   await runInTransaction(async (tx) => {
     const changed = await organizationsRepository.changeStatus(

@@ -13,6 +13,8 @@ import {
   DONOR_USER,
   freezeClock,
   inHours,
+  NEW_CHARITY,
+  NEW_DONOR,
   ORIGIN,
   OTHER_CHARITY,
   OTHER_CHARITY_ORG,
@@ -114,6 +116,17 @@ describe('POST /api/reservations', () => {
       expect(store.reservations).toHaveLength(0);
     },
   );
+
+  it('refuses a charity whose profile is not completed, and says so', async () => {
+    const listing = seedListing();
+
+    const response = await reserve({ donationId: listing.id, quantity: 5 }, NEW_CHARITY);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('PROFILE_INCOMPLETE');
+    expect(store.reservations).toHaveLength(0);
+    expect(stored(listing.id).availableQuantity).toBe(50);
+  });
 
   it('holds the quantity at once and returns the reservation with the pickup details', async () => {
     const listing = seedListing({ pickupStartAt: inHours(1) });
@@ -335,6 +348,18 @@ describe('GET /api/reservations/my', () => {
 
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it.each([
+    ['a donor', NEW_DONOR],
+    ['a charity', NEW_CHARITY],
+  ])('gives %s whose profile is not completed an empty list', async (_who, cookie) => {
+    seedReservation(seedListing());
+
+    const response = await request(app).get('/api/reservations/my').set('Cookie', cookie);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({ items: [], total: 0 });
   });
 
   it('gives a charity the reservations it made, newest first', async () => {

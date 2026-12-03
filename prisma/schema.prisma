@@ -27,6 +27,9 @@ enum OrganizationType {
   RESTAURANT
   BAKERY
   CHARITY
+  /// A food donor that has not chosen its establishment type yet. Registration creates it;
+  /// completing the profile replaces it with RESTAURANT or BAKERY.
+  DONOR
 
   @@map("organization_type")
 }
@@ -61,22 +64,27 @@ enum Governorate {
 }
 
 model Organization {
-  id              String             @id @default(uuid()) @db.Uuid
-  type            OrganizationType
-  name            String             @db.VarChar(150)
+  id                 String             @id @default(uuid()) @db.Uuid
+  type               OrganizationType
+  name               String             @db.VarChar(150)
   /// Review status. New organizations start as PENDING until an admin reviews them.
-  status          OrganizationStatus @default(PENDING)
+  status             OrganizationStatus @default(PENDING)
+  // Registration asks for the name and the account type only. The contact details below are
+  // null until the member completes the profile (CHECKs in the migration).
   /// Normalized Syrian number: +963 followed by the national number.
-  phone           String             @db.VarChar(16)
-  governorate     Governorate
+  phone              String?            @db.VarChar(16)
+  governorate        Governorate?
   /// City or district.
-  district        String             @db.VarChar(80)
-  neighborhood    String?            @db.VarChar(80)
+  district           String?            @db.VarChar(80)
+  neighborhood       String?            @db.VarChar(80)
   /// Street or nearest landmark.
-  address         String             @db.VarChar(250)
-  buildingDetails String?            @map("building_details") @db.VarChar(200)
-  createdAt       DateTime           @default(now()) @map("created_at")
-  updatedAt       DateTime           @updatedAt @map("updated_at")
+  address            String?            @db.VarChar(250)
+  buildingDetails    String?            @map("building_details") @db.VarChar(200)
+  /// When the profile was completed. Null until then: the account can sign in and browse, but
+  /// cannot publish, reserve or be approved.
+  profileCompletedAt DateTime?          @map("profile_completed_at")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
 
   users        User[]
   adminActions AdminAction[]

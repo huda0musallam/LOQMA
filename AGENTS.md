@@ -12,7 +12,8 @@ receipt records; it never inspects or certifies food safety.
 
 The repository is a **technical foundation**. Implemented: Express/Next.js/Prisma infrastructure,
 the Arabic RTL layout, the API client, shared middleware, `/api/health`, and backend
-authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions;
+authentication (`/api/auth`: registration in two steps (sign-up, then profile completion),
+sign-in, sign-out, sessions;
 models `Organization`, `User`, `Session`), organization review by admins
 (`/api/admin/organizations`, the create-admin script; model `AdminAction`), food listings
 with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry,

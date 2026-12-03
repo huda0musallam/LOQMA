@@ -11,6 +11,7 @@ import {
   freezeClock,
   HOUR_MS,
   inHours,
+  NEW_DONOR,
   ORIGIN,
   PENDING_DONOR,
   PENDING_ORG,
@@ -394,6 +395,13 @@ describe('GET /api/donations/my', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.items).toEqual([]);
   });
+
+  it('gives a donor whose profile is not completed an empty list', async () => {
+    const response = await request(app).get('/api/donations/my').set('Cookie', NEW_DONOR);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({ items: [], total: 0 });
+  });
 });
 
 describe('POST /api/donations', () => {
@@ -433,6 +441,17 @@ describe('POST /api/donations', () => {
       expect(store.listings).toHaveLength(0);
     },
   );
+
+  it('refuses a donor whose profile is not completed, and says so', async () => {
+    const response = await publish(validBody(), NEW_DONOR);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatchObject({
+      code: 'PROFILE_INCOMPLETE',
+      message: 'أكمل بيانات حسابك أولاً لتتمكن من تنفيذ هذا الإجراء.',
+    });
+    expect(store.listings).toHaveLength(0);
+  });
 
   it('publishes a donation for the approved donor with all its quantity available', async () => {
     const body = validBody();

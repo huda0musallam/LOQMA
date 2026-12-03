@@ -64,6 +64,7 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
 - Codes in use: `VALIDATION_ERROR`, `BAD_REQUEST`, `PAYLOAD_TOO_LARGE`, `NOT_FOUND`,
   `CSRF_REJECTED`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`, and from
   authentication `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `FORBIDDEN`,
+  `PROFILE_INCOMPLETE`, `PROFILE_LOCKED`,
   from organization review `ORGANIZATION_NOT_FOUND`, `INVALID_ORGANIZATION_STATUS`, and from
   donations `DONATION_NOT_FOUND`, `INVALID_DONATION_STATUS`, `QUANTITY_BELOW_RESERVED`,
   `ORGANIZATION_NOT_APPROVED`, `IMAGE_NOT_FOUND`, `UNSUPPORTED_IMAGE_TYPE`, and from
@@ -136,15 +137,15 @@ promises to `errorHandler` automatically. Map Prisma's unique-constraint error (
 Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-managed session in an
 `HttpOnly` cookie. Endpoints and payloads are in [API-CONTRACT.md](API-CONTRACT.md).
 
-| File                 | Responsibility                                                                            |
-| -------------------- | ----------------------------------------------------------------------------------------- |
-| `auth.routes.ts`     | `/register`, `/login`, `/logout`, `/me`; rate limits; `Cache-Control: no-store`           |
-| `auth.schemas.ts`    | Zod bodies with Arabic messages (strict objects)                                          |
-| `auth.service.ts`    | Registration, sign-in, sign-out, session lookup, the `AuthUser` response shape            |
-| `auth.repository.ts` | The only Prisma queries for users, organizations (on registration) and sessions           |
-| `auth.session.ts`    | Session token generation and hashing; the `loqma_session` cookie                          |
-| `auth.middleware.ts` | `authenticate`, `optionalAuthenticate`, `requireRole(...)`, `requireApprovedOrganization` |
-| `password.ts`        | Password hashing with Node's built-in `crypto.scrypt`                                     |
+| File                 | Responsibility                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `auth.routes.ts`     | `/register`, `/login`, `/logout`, `/me`, `/profile`; rate limits; `Cache-Control: no-store` |
+| `auth.schemas.ts`    | Zod bodies with Arabic messages (strict objects)                                            |
+| `auth.service.ts`    | Registration, profile completion, sign-in, sign-out, session lookup, the `AuthUser` shape   |
+| `auth.repository.ts` | The only Prisma queries for users, their organization (registration, profile) and sessions  |
+| `auth.session.ts`    | Session token generation and hashing; the `loqma_session` cookie                            |
+| `auth.middleware.ts` | `authenticate`, `optionalAuthenticate`, `requireRole(...)`, `requireApprovedOrganization`   |
+| `password.ts`        | Password hashing with Node's built-in `crypto.scrypt`                                       |
 
 - **Session token:** 256 random bits. Only its SHA-256 is stored (`sessions.token_hash`); the raw
   token exists only in the cookie. Sessions last 7 days, are deleted on logout, and a user's
@@ -159,13 +160,27 @@ Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-
 - **Protecting a route:** add `authenticate` from `features/auth/auth.middleware.ts` and read the
   user with `currentUser(res)`. It lives in the feature (not in `middleware/`) because it needs the
   session repository and shared middleware never imports from features. Restrict by role with
-  `requireRole('ADMIN')` (or `'RESTAURANT'`, `'BAKERY'`, `'CHARITY'`) after `authenticate`; a
-  wrong role gives `403 FORBIDDEN`. Add `requireApprovedOrganization` after it when the action
-  needs an organization that an admin approved (`403 ORGANIZATION_NOT_APPROVED`). Ownership is
-  checked in services. A public route that shows more to some signed-in users uses
-  `optionalAuthenticate` and `optionalUser(res)` instead.
+  `requireRole('ADMIN')` (or `'DONOR'`, `'RESTAURANT'`, `'BAKERY'`, `'CHARITY'`) after
+  `authenticate`; a wrong role gives `403 FORBIDDEN`. Donor routes accept `DONOR` too. Add
+  `requireApprovedOrganization` after it when the action needs a completed profile
+  (`403 PROFILE_INCOMPLETE`) and an organization that an admin approved
+  (`403 ORGANIZATION_NOT_APPROVED`). Ownership is checked in services. A public route that
+  shows more to some signed-in users uses `optionalAuthenticate` and `optionalUser(res)`.
 - **Users and organizations:** a `MEMBER` user belongs to exactly one organization and an `ADMIN`
   to none (database CHECK). The API reports a member's `role` as the organization type.
+- **Registration in two steps:** `POST /register` asks for the person in charge, the
+  organization's name, the email, the password and the account type (`DONOR` or `CHARITY`). The
+  organization is created `PENDING` with no contact details and `profileCompletedAt` null; a
+  donor has the type `DONOR` until it chooses `RESTAURANT` or `BAKERY`. `PUT /profile` stores
+  the details and sets `profileCompletedAt`. It is a conditional update
+  (`WHERE status = 'PENDING'`): the profile can be corrected until an admin decides, and never
+  after (`409 PROFILE_LOCKED`), so what was reviewed does not change. The review status is
+  never touched by the member.
+- **What an incomplete account can do:** sign in, read `/me`, browse the public donations. It
+  cannot publish, reserve or hand over (`requireApprovedOrganization`), and an admin cannot
+  approve it. Two CHECK constraints keep this true whatever the code does: a completed profile
+  has an establishment type and every required detail, and an `APPROVED` organization has a
+  completed profile.
 - **Tests:** `auth.test.ts` drives the endpoints with Supertest against an in-memory repository;
   `auth.rateLimit.test.ts` covers the limits. The repository itself has no automated test until a
   dedicated test database exists.
@@ -189,13 +204,15 @@ Implemented in `backend/src/features/organizations/` and mounted at `/api/admin/
   update (`WHERE status = <the status that was read>`) and an `AdminAction` row is inserted. If
   another admin decided first, no row changes and the request gets
   `409 INVALID_ORGANIZATION_STATUS`.
+- **Incomplete profiles** appear in the list with `profileCompleted: false` and no contact
+  details. They cannot be approved (`409 PROFILE_INCOMPLETE`) but can be rejected.
 - **Audit:** `admin_actions` rows (who, what, when, reason) are only inserted, never changed. They
   are returned as the organization's `history`.
 - **Tests:** `organizations.test.ts` covers access control, listing, details and every allowed and
   refused decision against an in-memory repository. The Prisma queries themselves have no
   automated test until a dedicated test database exists.
 - **Not built yet:** showing the decision reason to the organization itself, and letting an
-  organization edit its details.
+  organization edit its details after the review (before it, `PUT /api/auth/profile` does).
 
 ## Donations (food listings)
 

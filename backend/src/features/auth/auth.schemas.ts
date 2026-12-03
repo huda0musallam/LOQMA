@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Governorate, OrganizationType } from '../../generated/prisma/enums.js';
+import { Governorate } from '../../generated/prisma/enums.js';
 import { normalizeSyrianPhone } from '../../lib/phone.js';
 import { optionalText, requiredText } from '../../lib/schemas.js';
 
@@ -37,7 +37,9 @@ function boundedText(label: string, min: number, max: number, tooShort: string) 
     .max(max, `${label} يجب ألا يتجاوز ${max} حرفاً.`);
 }
 
-// `role` is the organization type. ADMIN is not accepted: there is no public admin registration.
+// Step 1 of registration: who is in charge, the organization's name and the kind of account.
+// Everything else is asked after sign-in (profileSchema). ADMIN is not an account type: there is
+// no public admin registration.
 export const registerSchema = z.strictObject({
   fullName: boundedText('الاسم الكامل', 2, 100, 'الاسم الكامل يجب ألا يقل عن حرفين.'),
   organizationName: boundedText('اسم المنظمة', 2, 150, 'اسم المنظمة يجب ألا يقل عن حرفين.'),
@@ -46,8 +48,18 @@ export const registerSchema = z.strictObject({
     .string({ error: 'كلمة المرور مطلوبة.' })
     .min(8, 'كلمة المرور يجب ألا تقل عن 8 أحرف.')
     .max(MAX_PASSWORD_LENGTH, `كلمة المرور يجب ألا تتجاوز ${MAX_PASSWORD_LENGTH} حرفاً.`),
+  accountType: z.enum(['DONOR', 'CHARITY'], { error: 'نوع الحساب غير صالح.' }),
+});
+
+export type RegisterInput = z.output<typeof registerSchema>;
+
+// Step 2: the details that complete the account. Whether `establishmentType` is required depends
+// on the account type, so the service checks it.
+export const profileSchema = z.strictObject({
+  establishmentType: z
+    .enum(['RESTAURANT', 'BAKERY'], { error: 'نوع المنشأة غير صالح.' })
+    .optional(),
   phone: phoneSchema,
-  role: z.enum(OrganizationType, { error: 'نوع الحساب غير صالح.' }),
   governorate: z.enum(Governorate, { error: 'المحافظة غير صالحة.' }),
   district: requiredText('المدينة أو المنطقة', 80),
   neighborhood: optionalText('الحي', 80),
@@ -55,7 +67,7 @@ export const registerSchema = z.strictObject({
   buildingDetails: optionalText('تفاصيل البناء', 200),
 });
 
-export type RegisterInput = z.output<typeof registerSchema>;
+export type ProfileInput = z.output<typeof profileSchema>;
 
 export const loginSchema = z.strictObject({
   email: emailSchema,

@@ -7,6 +7,8 @@ const summarySelect = {
   name: true,
   type: true,
   status: true,
+  // The contact details are null until the member completes the profile.
+  profileCompletedAt: true,
   phone: true,
   governorate: true,
   district: true,
@@ -62,8 +64,12 @@ export const organizationsRepository = {
   findDetail: (id: string) =>
     getPrisma().organization.findUnique({ where: { id }, select: detailSelect }),
 
+  /** What a review decision depends on. */
   findStatus: (id: string) =>
-    getPrisma().organization.findUnique({ where: { id }, select: { status: true } }),
+    getPrisma().organization.findUnique({
+      where: { id },
+      select: { status: true, profileCompletedAt: true },
+    }),
 
   /**
    * Conditional update: changes the status only while it still equals `from`. Returns the number

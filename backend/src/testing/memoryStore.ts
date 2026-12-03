@@ -24,12 +24,13 @@ export interface StoredOrganization {
   name: string;
   type: string;
   status: string;
-  phone: string;
-  governorate: string;
-  district: string;
+  phone: string | null;
+  governorate: string | null;
+  district: string | null;
   neighborhood: string | null;
-  address: string;
+  address: string | null;
   buildingDetails: string | null;
+  profileCompletedAt: Date | null;
 }
 
 export interface StoredListing {
@@ -91,6 +92,9 @@ export const BAKER_ORG = 'b2222222-2222-4222-8222-222222222222';
 export const PENDING_ORG = 'c3333333-3333-4333-8333-333333333333';
 export const CHARITY_ORG = 'd4444444-4444-4444-8444-444444444444';
 export const OTHER_CHARITY_ORG = 'f6666666-6666-4666-8666-666666666666';
+/** Registered but not completed: a donor without an establishment type, and a charity. */
+export const NEW_DONOR_ORG = '17777777-7777-4777-8777-777777777777';
+export const NEW_CHARITY_ORG = '28888888-8888-4888-8888-888888888888';
 export const UNKNOWN_ID = '2f3c1b6e-8a47-4d0e-9c55-7e1b2a3c4d5e';
 export const DONOR_USER = 'a1111111-0000-4000-8000-000000000001';
 export const CHARITY_USER = 'd4444444-0000-4000-8000-000000000004';
@@ -123,6 +127,16 @@ const SESSIONS: Record<string, { userId: string; role: string; organizationId: s
     role: 'CHARITY',
     organizationId: OTHER_CHARITY_ORG,
   },
+  'new-donor-token': {
+    userId: '17777777-0000-4000-8000-000000000007',
+    role: 'DONOR',
+    organizationId: NEW_DONOR_ORG,
+  },
+  'new-charity-token': {
+    userId: '28888888-0000-4000-8000-000000000008',
+    role: 'CHARITY',
+    organizationId: NEW_CHARITY_ORG,
+  },
   'admin-token': {
     userId: 'e5555555-0000-4000-8000-000000000005',
     role: 'ADMIN',
@@ -135,6 +149,8 @@ export const BAKER = 'loqma_session=baker-token';
 export const PENDING_DONOR = 'loqma_session=pending-token';
 export const CHARITY = 'loqma_session=charity-token';
 export const OTHER_CHARITY = 'loqma_session=other-charity-token';
+export const NEW_DONOR = 'loqma_session=new-donor-token';
+export const NEW_CHARITY = 'loqma_session=new-charity-token';
 export const ADMIN = 'loqma_session=admin-token';
 
 export const store = {
@@ -163,10 +179,31 @@ function organization(
     neighborhood: null,
     address: 'شارع الزاهرة، قرب الجامع',
     buildingDetails: null,
+    profileCompletedAt: new Date('2026-11-20T10:00:00.000Z'),
   };
 }
 
-/** Call in beforeEach: two approved donors, a pending one and two approved charities. */
+/** An organization as registration leaves it: a name and an account type, nothing else. */
+function newOrganization(id: string, name: string, type: string): StoredOrganization {
+  return {
+    id,
+    name,
+    type,
+    status: 'PENDING',
+    phone: null,
+    governorate: null,
+    district: null,
+    neighborhood: null,
+    address: null,
+    buildingDetails: null,
+    profileCompletedAt: null,
+  };
+}
+
+/**
+ * Call in beforeEach: two approved donors, a pending one, two approved charities, and two
+ * accounts whose profile is not completed.
+ */
 export function resetStore(): void {
   store.organizations = [
     organization(DONOR_ORG, 'مطعم الشام', 'RESTAURANT', 'APPROVED', 'DAMASCUS', 'الميدان'),
@@ -174,6 +211,8 @@ export function resetStore(): void {
     organization(PENDING_ORG, 'مطعم جديد', 'RESTAURANT', 'PENDING', 'HOMS', 'الوعر'),
     organization(CHARITY_ORG, 'جمعية الخير', 'CHARITY', 'APPROVED', 'DAMASCUS', 'المزة'),
     organization(OTHER_CHARITY_ORG, 'جمعية البركة', 'CHARITY', 'APPROVED', 'HOMS', 'الحمراء'),
+    newOrganization(NEW_DONOR_ORG, 'متبرع جديد', 'DONOR'),
+    newOrganization(NEW_CHARITY_ORG, 'جمعية جديدة', 'CHARITY'),
   ];
   store.listings = [];
   store.images = [];
@@ -345,7 +384,7 @@ export const listingsRepositoryFake = {
           listing.status === filters.status &&
           (!filters.category || listing.category === filters.category) &&
           (!filters.governorate || donor.governorate === filters.governorate) &&
-          (!filters.district || donor.district.includes(filters.district)) &&
+          (!filters.district || (donor.district ?? '').includes(filters.district)) &&
           (filters.minQuantity === undefined || listing.availableQuantity >= filters.minQuantity) &&
           (!filters.search ||
             listing.title.includes(filters.search) ||
@@ -486,6 +525,7 @@ export function runInTransactionFake<T>(fn: (tx: FakeTx) => Promise<T>): Promise
 export async function resolveSessionFake(token: string | undefined) {
   const session = token ? SESSIONS[token] : undefined;
   if (!session) return null;
+  const organization = store.organizations.find(({ id }) => id === session.organizationId) ?? null;
   return {
     sessionId: `${token}-session`,
     user: {
@@ -493,7 +533,9 @@ export async function resolveSessionFake(token: string | undefined) {
       fullName: 'مستخدم تجريبي',
       email: `${token}@example.com`,
       role: session.role,
-      organization: store.organizations.find(({ id }) => id === session.organizationId) ?? null,
+      accountType: organization ? (organization.type === 'CHARITY' ? 'CHARITY' : 'DONOR') : null,
+      profileCompleted: organization ? organization.profileCompletedAt !== null : true,
+      organization,
     },
   };
 }
