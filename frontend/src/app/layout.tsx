@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Sans_Arabic } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { APP_DESCRIPTION, APP_NAME } from '@/config/site';
 import { AuthProvider } from '@/features/auth/context';
@@ -7,9 +7,12 @@ import '@/styles/tokens.css';
 import '@/styles/global.css';
 import styles from './layout.module.css';
 
-const plexArabic = IBM_Plex_Sans_Arabic({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
+const plexArabic = localFont({
+  src: [
+    { path: '../../public/fonts/ibm-plex-sans-arabic-regular.ttf', weight: '400', style: 'normal' },
+    { path: '../../public/fonts/ibm-plex-sans-arabic-semibold.ttf', weight: '600', style: 'normal' },
+    { path: '../../public/fonts/ibm-plex-sans-arabic-bold.ttf', weight: '700', style: 'normal' },
+  ],
   display: 'swap',
   variable: '--font-ibm-plex-arabic',
 });
