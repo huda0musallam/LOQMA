@@ -13,11 +13,11 @@ export function AuthGuard({ role, children }: { role?: Role; children: ReactNode
   const allowed = !role || user?.role === role || (role === 'RESTAURANT' && (user?.role === 'BAKERY' || user?.role === 'DONOR'));
   useEffect(() => {
     if (status === 'guest') router.replace(`/login?returnTo=${encodeURIComponent(pathname)}`);
-    else if (status === 'authenticated' && user && role && !allowed) router.replace(user.role === 'CHARITY' ? '/charity/dashboard' : user.role === 'ADMIN' ? '/' : '/restaurant/dashboard');
+    else if (status === 'authenticated' && user && role && !allowed) router.replace(user.role === 'CHARITY' ? '/charity/dashboard' : user.role === 'ADMIN' ? '/admin' : '/restaurant/dashboard');
   }, [status, user, role, router, pathname, allowed]);
   if (status === 'error') return <ErrorState message="تعذر التحقق من الجلسة. تحقق من اتصالك ثم أعد المحاولة." onRetry={() => void refresh()} />;
   if (status === 'loading' || (status === 'authenticated' && role && !allowed)) return <LoadingState />;
   if (status === 'guest' || !user) return <LoadingState label="جارٍ التحقق من الجلسة…" />;
-  if (user.role === 'ADMIN') return <EmptyState title="لا تتوفر لوحة إدارة هنا" description="تواصل مع مسؤول المنصة للوصول إلى أدوات الإدارة." />;
+  if (user.role === 'ADMIN' && role !== 'ADMIN') return <EmptyState title="لا تتوفر لوحة إدارة هنا" description="تواصل مع مسؤول المنصة للوصول إلى أدوات الإدارة." />;
   return <>{children}</>;
 }

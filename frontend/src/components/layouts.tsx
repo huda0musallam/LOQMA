@@ -29,14 +29,16 @@ export function DashboardHeader({ title, onMenu, menuRef, menuOpen }: { title: s
   return <header className={styles.header}><button ref={menuRef} className={styles.menuButton} onClick={onMenu} aria-label="فتح القائمة" aria-expanded={menuOpen}>☰</button><h1>{title}</h1><div className={styles.account}><span>{user?.fullName}</span><button onClick={()=>void handleLogout()}>تسجيل الخروج</button></div>{error&&<span role="alert" className={styles.logoutError}>{error}</span>}</header>;
 }
 
-export function DashboardLayout({ role, children }: { role: 'CHARITY' | 'RESTAURANT' | 'BAKERY'; children: ReactNode }) {
+export function DashboardLayout({ role, children }: { role: 'ADMIN' | 'CHARITY' | 'RESTAURANT' | 'BAKERY'; children: ReactNode }) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const menuButton=useRef<HTMLButtonElement>(null);const sidebar=useRef<HTMLElement>(null);
   const pathname = usePathname();
-  const links: [string, string][] = role === 'CHARITY'
-    ? [['/charity/dashboard', 'لوحة الجمعية'], ['/food', 'استعراض الطعام'], ['/charity/reservations', 'حجوزاتي'], ['/profile', 'الملف الشخصي']]
-    : [['/restaurant/dashboard', 'لوحة المطعم'], ['/restaurant/donations', 'تبرعاتي'], ['/profile', 'الملف الشخصي']];
+  const links: [string, string][] = role === 'ADMIN'
+    ? [['/admin/organizations', 'مراجعة الجهات'], ['/admin', 'لوحة الإدارة']]
+    : role === 'CHARITY'
+      ? [['/charity/dashboard', 'لوحة الجمعية'], ['/food', 'استعراض الطعام'], ['/charity/reservations', 'حجوزاتي'], ['/profile', 'الملف الشخصي']]
+      : [['/restaurant/dashboard', 'لوحة المطعم'], ['/restaurant/donations', 'تبرعاتي'], ['/profile', 'الملف الشخصي']];
   useEffect(()=>{if(!open)return;sidebar.current?.querySelector<HTMLAnchorElement>('a[href]')?.focus();function onKey(event:KeyboardEvent){if(event.key==='Escape'){setOpen(false);menuButton.current?.focus();}}document.addEventListener('keydown',onKey);return()=>document.removeEventListener('keydown',onKey);},[open]);
   return <div className={styles.dashboard}>
     {open && <button className={styles.scrim} aria-label="إغلاق القائمة" onClick={() => setOpen(false)} />}

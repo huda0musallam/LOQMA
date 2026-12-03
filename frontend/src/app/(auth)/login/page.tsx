@@ -10,7 +10,7 @@ import styles from '../auth.module.css';
 
 function dashboardFor(role: string) {
   if (role === 'CHARITY') return '/charity/dashboard';
-  if (role === 'ADMIN') return '/';
+  if (role === 'ADMIN') return '/admin';
   return '/restaurant/dashboard';
 }
 
