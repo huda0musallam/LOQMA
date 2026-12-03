@@ -5,7 +5,7 @@ import { useAsync } from '@/shared/hooks/useAsync';
 import { getCurrentUser, login as loginRequest, logoutRequest, register as registerRequest } from './service';
 import type { RegisterInput, User } from './types';
 
-type AuthValue = { user: User | null; status: 'loading' | 'guest' | 'authenticated' | 'error'; login: (email: string, password: string) => Promise<User>; register: (input: RegisterInput) => Promise<User>; logout: () => Promise<void>; refresh: () => void };
+type AuthValue = { user: User | null; status: 'loading' | 'guest' | 'authenticated' | 'error'; login: (email: string, password: string) => Promise<User>; register: (input: RegisterInput) => Promise<User>; updateUser:(user:User)=>void; logout: () => Promise<void>; refresh: () => void };
 const AuthContext = createContext<AuthValue | null>(null);
 const restoreSession = (_signal: AbortSignal) => getCurrentUser(_signal);
 
@@ -18,8 +18,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh=useCallback(()=>{setOverride(null);retry();},[retry]);
   const login=useCallback(async(email:string,password:string)=>{const next=await loginRequest({email,password});setOverride({status:'authenticated',user:next});return next;},[]);
   const register=useCallback(async(input:RegisterInput)=>{const next=await registerRequest(input);setOverride({status:'authenticated',user:next});return next;},[]);
+  const updateUser=useCallback((next:User)=>setOverride({status:'authenticated',user:next}),[]);
   const logout=useCallback(async()=>{await logoutRequest();setOverride({status:'guest',user:null});},[]);
-  const value=useMemo(()=>({user,status,login,register,logout,refresh}),[user,status,login,register,logout,refresh]);
+  const value=useMemo(()=>({user,status,login,register,updateUser,logout,refresh}),[user,status,login,register,updateUser,logout,refresh]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
