@@ -207,7 +207,8 @@ LOQMA/
 ├── prisma.config.ts                 # Prisma 7 config: schema, migrations path, CLI connection URL
 ├── docs/                            # architecture, API contract, database, deployment
 ├── archive/business-draft/          # untracked early draft of business code, outside the build
-├── CLAUDE.md                        # rules for Claude and contributors
+├── CLAUDE.md                        # rules for Claude and contributors (authoritative)
+├── AGENTS.md                        # condensed rules for other AI coding agents
 └── package.json                     # workspaces and root scripts
 ```
 
@@ -325,6 +326,7 @@ Do not report a check as passing unless it has actually been run and verified.
 | Document                                     | Contents                                               |
 | -------------------------------------------- | ------------------------------------------------------ |
 | [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions               |
+| [AGENTS.md](AGENTS.md)                       | Condensed rules for AI coding agents                   |
 | [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security |
 | [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health only for now) |
 | [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions          |

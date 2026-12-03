@@ -461,7 +461,8 @@ The backend is organized **by feature**, not by layer, so team members can work 
 - RTL: use logical CSS properties (`margin-inline-start`, `inset-inline-end`, `text-align: start`), never `left`/`right`.
 - Semantic HTML, labelled controls, visible focus, keyboard access, no horizontal overflow at 360px.
 - `NEXT_PUBLIC_*` values are public and inlined at build time.
-- `next dev` maintains `frontend/AGENTS.md` (read the docs bundled in `node_modules/next/dist/docs/` for this Next.js version). Its upgrade reminders do not override the version pins.
+- This is Next.js 16: read the guides bundled in `node_modules/next/dist/docs/` before writing Next.js code. `agentRules: false` and `experimental.agentUpgrade: false` in `frontend/next.config.ts` stop `next dev` from generating `frontend/AGENTS.md`; agent instructions live in the root `AGENTS.md`.
+- `AGENTS.md` (repository root) is a condensed version of this file for other AI agents. When these rules change, update it too.
 
 ### Database
 
