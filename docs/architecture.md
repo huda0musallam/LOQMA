@@ -3,30 +3,68 @@
 ## Boundaries
 
 ```text
-Browser ──► Next.js (frontend/, port 3000)           pages, layouts, rendering, UI state
-   │
-   └──────► Express API (backend/, port 4000, /api)  endpoints, validation, business rules,
-                 │                                    authentication, all database access
-                 └──► Prisma ──► PostgreSQL
+Browser ──► Next.js (frontend/, port 3000)           pages, layouts, rendering, UI state;
+               │                                      /api/* proxied unchanged (no logic)
+               └──► Express API (backend/, port 4000, /api)  endpoints, validation, business
+                         │                                    rules, authentication, all DB access
+                         └──► Prisma ──► PostgreSQL
 ```
 
 - Next.js owns pages, layouts, rendering and interaction. It does **not** use Route Handlers for
-  API logic and never imports Prisma.
+  API logic and never imports Prisma. Its only Route Handler is the `/api/[...path]` proxy, a
+  pass-through with no endpoint list and no business rules.
 - Express owns every endpoint, business rule and database operation.
 - The frontend reaches Express only through `frontend/src/lib/api/client.ts`.
 - Env files are separate per app; nothing from `backend/.env` reaches the browser.
 
-## How frontend requests reach the API
+## How frontend requests reach the API (Frontend ↔ backend)
 
-| Environment | Browser calls                            | Configured by                                                     |
-| ----------- | ---------------------------------------- | ----------------------------------------------------------------- |
-| Development | `http://localhost:4000/api/...` directly | `NEXT_PUBLIC_API_BASE_URL` + `CORS_ORIGINS=http://localhost:3000` |
-| Production  | `https://<api-domain>/api/...` directly  | The same variables, set on each host                              |
+The free Vercel (`*.vercel.app`) and Render (`*.onrender.com`) hosts are different sites, so a
+`SameSite=Lax` cookie set by the API would never be sent on the frontend's requests. Browsers
+therefore never call the API directly: they call `/api/*` on the frontend origin, and the Next.js
+Route Handler `frontend/src/app/api/[...path]/route.ts` forwards each request to Express.
 
-The browser makes cross-origin requests, so Express must list the frontend origin in
-`CORS_ORIGINS`. `NEXT_PUBLIC_API_BASE_URL` is inlined at **build** time: rebuild the frontend
-after changing it. The client also works in Server Components (same URL), which is useful for
-public data that should be rendered on the server.
+```text
+Browser (https://<project>.vercel.app)
+  │  fetch('/api/auth/login', { credentials: 'include' })   ← same origin, cookie is first-party
+  ▼
+Vercel: Next.js Route Handler app/api/[...path]/route.ts → lib/api/proxy.ts
+  │  https://<service>.onrender.com/api/auth/login  (API_ORIGIN, server-only)
+  │  forwards: method, query, body, Accept, Accept-Language, Content-Type, User-Agent,
+  │            If-None-Match, If-Modified-Since, Origin and Referer (unchanged),
+  │            Cookie reduced to loqma_session
+  ▼
+Render: Express → helmet → cors → originCheck (Origin ∈ CORS_ORIGINS) → routes
+  │  response: status, body and headers; every Set-Cookie kept as a separate header
+  ▼
+Browser stores loqma_session for the Vercel host (no Domain attribute)
+```
+
+| Environment | Browser calls                   | Proxy forwards to | Configured by                                                           |
+| ----------- | ------------------------------- | ----------------- | ----------------------------------------------------------------------- |
+| Development | `http://localhost:3000/api/...` | `localhost:4000`  | `API_ORIGIN` (frontend) + `CORS_ORIGINS=http://localhost:3000`          |
+| Production  | `https://<vercel-host>/api/...` | the Render URL    | `API_ORIGIN` on Vercel + `CORS_ORIGINS=https://<vercel-host>` on Render |
+
+- **Origin check (CSRF):** the proxy passes the browser's `Origin` and `Referer` through exactly as
+  sent and never adds them. `originCheck` compares them with `CORS_ORIGINS`, which lists the
+  frontend origin. A page on another site that posts to `/api/*` arrives with its own `Origin` and
+  is rejected (and `SameSite=Lax` keeps the cookie off it). Forwarded headers (`X-Forwarded-*`,
+  `Forwarded`) are neither sent by the proxy nor read by the API. A request sent to Render
+  directly never carries a user's cookie, because the cookie belongs to the frontend host.
+- **Cookies:** only `loqma_session` is forwarded, so other cookies of the frontend host (such as the
+  hosting provider's) never reach the API. The session token, cookie attributes and hashing are
+  unchanged.
+- **Errors:** an unreachable API gives `502 UPSTREAM_UNAVAILABLE`, no reply within 55 s gives
+  `504 UPSTREAM_TIMEOUT` (the route's `maxDuration` is 60 s, for a sleeping free-tier API), and a
+  missing or invalid `API_ORIGIN` gives `500 CONFIG_ERROR`; all use the `{ error }` envelope.
+  Paths with `.`/`..` segments are refused, and redirects are not followed.
+- **Server Components:** `apiRequest` on the server calls `API_ORIGIN` directly. Those requests carry
+  no user cookie, so use them for public data only.
+- **CORS:** the `cors` middleware stays (explicit allow-list, never a wildcard) but browsers no
+  longer make cross-origin API calls.
+- **Client IPs:** every proxied request reaches Express from the hosting platform, and Express does
+  not set `trust proxy`, so `req.ip` (and the per-IP rate limits) is not the browser's address.
+  This must be decided before production (see docs/deployment.md).
 
 ## Backend request flow
 
@@ -154,10 +192,10 @@ Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-
 - **Session token:** 256 random bits. Only its SHA-256 is stored (`sessions.token_hash`); the raw
   token exists only in the cookie. Sessions last 7 days, are deleted on logout, and a user's
   expired sessions are removed at the next sign-in.
-- **Cookie:** `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when Express runs with
-  `NODE_ENV=production`. `SameSite=Lax` means the frontend and the API must share a registrable
-  domain in production (for example `app.` and `api.` subdomains). The planned Vercel + Render
-  hosts are different sites, so this must be settled before deployment.
+- **Cookie:** `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain`, and `Secure` when Express runs
+  with `NODE_ENV=production`. Browsers reach the API through the frontend's same-origin `/api`
+  proxy, so the cookie belongs to the frontend host and is first-party even though Vercel and
+  Render are different sites (see "How frontend requests reach the API").
 - **Passwords:** scrypt with N=2^15, r=8, p=3 and a random salt; the parameters are stored with
   each hash. Sign-in failures are generic, and an unknown email costs the same hashing work as a
   wrong password.

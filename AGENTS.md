@@ -102,6 +102,8 @@ migration succeeded without running it and reading its output.
 - Semantic HTML, labelled controls, visible focus, keyboard access, no horizontal overflow at
   360px. `next/link` for navigation, `<button>` for actions.
 - `NEXT_PUBLIC_*` values are public and inlined at build time; never put secrets there.
+- Browsers call the same-origin `/api/*`; `app/api/[...path]/route.ts` (the only Route Handler, a
+  pass-through) forwards it to the server-only `API_ORIGIN`. Do not add API logic there.
 - This is Next.js 16: APIs may differ from your training data. Read the relevant guide in
   `node_modules/next/dist/docs/` before writing Next.js code, and heed deprecation notices. Do not
   upgrade Next.js or other pinned packages without approval.

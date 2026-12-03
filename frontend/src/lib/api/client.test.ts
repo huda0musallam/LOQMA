@@ -16,7 +16,7 @@ describe('apiRequest', () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   beforeEach(() => {
-    vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'http://api.test/');
+    vi.stubEnv('API_ORIGIN', 'http://api.test/');
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -26,12 +26,24 @@ describe('apiRequest', () => {
     vi.unstubAllGlobals();
   });
 
-  it('calls the configured base URL and returns validated data', async () => {
+  it('on the server, calls API_ORIGIN directly and returns validated data', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ data: { status: 'ok' } }));
 
     await expect(apiRequest('/api/health', schema)).resolves.toEqual({ status: 'ok' });
     expect(fetchMock).toHaveBeenCalledWith(
       'http://api.test/api/health',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  });
+
+  it('in the browser, calls the same-origin /api path (the Next.js proxy)', async () => {
+    vi.stubGlobal('window', {});
+    vi.stubEnv('API_ORIGIN', '');
+    fetchMock.mockResolvedValue(jsonResponse({ data: { status: 'ok' } }));
+
+    await expect(apiRequest('/api/health', schema)).resolves.toEqual({ status: 'ok' });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/health',
       expect.objectContaining({ credentials: 'include' }),
     );
   });
@@ -73,8 +85,13 @@ describe('apiRequest', () => {
     });
   });
 
-  it('fails clearly when the API base URL is not configured', async () => {
-    vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', '');
+  it('fails clearly on the server when API_ORIGIN is missing or not an origin', async () => {
+    vi.stubEnv('API_ORIGIN', '');
+    await expect(apiRequest('/api/health', schema)).rejects.toMatchObject({
+      code: 'CONFIG_ERROR',
+    });
+
+    vi.stubEnv('API_ORIGIN', 'http://api.test/some/path');
 
     await expect(apiRequest('/api/health', schema)).rejects.toMatchObject({
       code: 'CONFIG_ERROR',

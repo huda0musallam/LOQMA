@@ -10,7 +10,9 @@ are added here by the team member who builds each feature,
 Agree on each endpoint here **before** building its frontend and backend, so both sides can work
 in parallel. All responses use the envelope described in [architecture.md](architecture.md).
 
-Base URL: `NEXT_PUBLIC_API_BASE_URL` (development: `http://localhost:4000`). Paths start with `/api`.
+Base URL: browsers use the frontend's own origin (`/api/...`), which the Next.js proxy forwards to
+Express unchanged; Express itself listens on `API_ORIGIN` (development: `http://localhost:4000`).
+Paths start with `/api`.
 JSON in, JSON out.
 
 | Method | Path                | Auth | Request | Success                                                                    | Errors                    |
@@ -24,6 +26,9 @@ JSON in, JSON out.
 - Error `message` values are Arabic (shown to users); `code` values are English constants.
 - POST/PUT/PATCH/DELETE from a browser must come from an origin listed in `CORS_ORIGINS`,
   otherwise `403 CSRF_REJECTED`.
+- Proxy errors (no Express envelope behind them): `502 UPSTREAM_UNAVAILABLE`,
+  `504 UPSTREAM_TIMEOUT`, `500 CONFIG_ERROR` (frontend `API_ORIGIN` missing or invalid), and
+  `404 NOT_FOUND` for paths with `.`/`..` segments.
 - List endpoints use `?page=&pageSize=` (default 20, max 50) and return
   `{ data: { items, page, pageSize, total } }`.
 

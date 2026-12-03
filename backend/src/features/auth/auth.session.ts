@@ -20,9 +20,10 @@ export function hashSessionToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-// SameSite=Lax: the cookie is sent only on same-site requests, so the frontend and the API must
-// share a registrable domain in production (see docs/architecture.md). CSRF is additionally
-// covered by the originCheck middleware.
+// SameSite=Lax and no Domain: browsers reach the API through the frontend's same-origin /api proxy
+// (frontend/src/app/api/[...path]/route.ts), so the cookie belongs to the frontend host and is
+// first-party even though the API runs on another site (see docs/architecture.md). CSRF is
+// additionally covered by the originCheck middleware.
 function cookieOptions(res: Response): CookieOptions {
   return {
     httpOnly: true,

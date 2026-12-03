@@ -249,14 +249,14 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env.local
 ```
 
-| Variable                   | App      | Required  | Purpose                                                                    |
-| -------------------------- | -------- | --------- | -------------------------------------------------------------------------- |
-| `DATABASE_URL`             | backend  | **yes**   | PostgreSQL URL used by the API. On Neon: the **pooled** URL (`-pooler`)    |
-| `DIRECT_URL`               | backend  | Neon only | Direct (non-pooled) URL, used only by Prisma migrations                    |
-| `CORS_ORIGINS`             | backend  | **yes**   | Comma-separated frontend origins, e.g. `http://localhost:3000`             |
-| `PORT`                     | backend  | no (4000) | API port; hosts usually inject it                                          |
-| `NODE_ENV`                 | backend  | no        | `development` / `test` / `production`                                      |
-| `NEXT_PUBLIC_API_BASE_URL` | frontend | **yes**   | Express API origin, e.g. `http://localhost:4000`. Public, inlined at build |
+| Variable       | App      | Required  | Purpose                                                                                                  |
+| -------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL` | backend  | **yes**   | PostgreSQL URL used by the API. On Neon: the **pooled** URL (`-pooler`)                                  |
+| `DIRECT_URL`   | backend  | Neon only | Direct (non-pooled) URL, used only by Prisma migrations                                                  |
+| `CORS_ORIGINS` | backend  | **yes**   | Comma-separated frontend origins (CSRF origin check), e.g. `http://localhost:3000`                       |
+| `PORT`         | backend  | no (4000) | API port; hosts usually inject it                                                                        |
+| `NODE_ENV`     | backend  | no        | `development` / `test` / `production`                                                                    |
+| `API_ORIGIN`   | frontend | **yes**   | Express API origin for the `/api` proxy, e.g. `http://localhost:4000`. Server-only, read at request time |
 
 Real env files are git-ignored. Database credentials stay in `backend/.env` only; never put them
 in `NEXT_PUBLIC_*` variables, commits or chat. The backend refuses to start with a clear message
@@ -269,7 +269,9 @@ npm run dev:backend    # terminal 1 → http://localhost:4000
 npm run dev:frontend   # terminal 2 → http://localhost:3000
 ```
 
-Open http://localhost:3000: the "الاتصال بالخادم" card shows whether the API is reachable.
+Open http://localhost:3000: the "الاتصال بالخادم" card shows whether the API is reachable. The
+browser calls `/api/*` on port 3000, and Next.js forwards those requests to `API_ORIGIN` (see
+[docs/architecture.md](docs/architecture.md)).
 http://localhost:4000/api/health checks the API; http://localhost:4000/api/health/ready also
 checks the database.
 

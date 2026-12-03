@@ -61,7 +61,7 @@ Before editing:
 - The frontend communicates with Express through a centralized API client.
 - Prisma and database access stay in the backend.
 - Never connect browser code directly to Neon.
-- Do not duplicate Express endpoints as Next.js Route Handlers.
+- Do not duplicate Express endpoints as Next.js Route Handlers. The one exception is the generic pass-through proxy `frontend/src/app/api/[...path]/route.ts` (no endpoint list, no business logic), which keeps the session cookie first-party on the frontend host; see `docs/architecture.md`.
 - Keep controllers thin; place business logic in services.
 - Reuse the existing repository structure where practical. Do not restructure working code for cosmetic reasons.
 
@@ -428,7 +428,7 @@ frontend/src/
   app/                   routes; page-only components in app/<route>/_components/
   components/            shared UI components
   features/<name>/       feature code shared by several routes
-  lib/api/               client.ts (the only fetch) + one function per endpoint
+  lib/api/               client.ts (the only fetch for API calls) + one function per endpoint; proxy.ts (the /api pass-through)
   lib/hooks/             useAsync and other shared hooks
   types/                 shared types
   config/site.ts         app name, description, navigation
@@ -463,7 +463,7 @@ The backend is organized **by feature**, not by layer, so team members can work 
 - Use `next/link` for navigation and `<button>` for actions. Style with Tailwind utilities mapped to the LOQMA tokens (`styles/tokens.css` → `@theme` in `styles/global.css`); no hardcoded colors or Tailwind default palette. shadcn/ui components go in `components/ui/` restyled to `DESIGN.md`; Motion only in Client Components.
 - RTL: use logical CSS properties (`margin-inline-start`, `inset-inline-end`, `text-align: start`), never `left`/`right`.
 - Semantic HTML, labelled controls, visible focus, keyboard access, no horizontal overflow at 360px.
-- `NEXT_PUBLIC_*` values are public and inlined at build time.
+- `NEXT_PUBLIC_*` values are public and inlined at build time. The API origin is the server-only `API_ORIGIN`; browsers call the same-origin `/api/*`, never the API host.
 - This is Next.js 16: read the guides bundled in `node_modules/next/dist/docs/` before writing Next.js code. `agentRules: false` and `experimental.agentUpgrade: false` in `frontend/next.config.ts` stop `next dev` from generating `frontend/AGENTS.md`; agent instructions live in the root `AGENTS.md`.
 - `AGENTS.md` (repository root) is a condensed version of this file for other AI agents. When these rules change, update it too.
 
