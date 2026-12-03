@@ -39,6 +39,7 @@ export const donationSchema = z.object({
   allergens: z.string().nullable().optional(),
   preparedAt: z.string().datetime().nullable().optional(),
   storageConditions: z.string().nullable().optional(),
+  removal: z.object({ reason: z.string(), removedAt: z.string().datetime() }).nullable().optional(),
   updatedAt: z.string().datetime().optional(),
 });
 

@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { apiRequest } from '@/lib/api/client';
 import { isMockMode } from '@/config/api-mode';
-import { mockUpdateProfile } from '@/features/mock/services';
-import { governorateSchema, userSchema } from '@/features/auth/types';
+import { mockGetOrganizationReview, mockUpdateProfile } from '@/features/mock/services';
+import { governorateSchema, organizationStatusSchema, userSchema } from '@/features/auth/types';
 import type { User } from '@/features/auth/types';
 
 export const profileInputSchema = z.strictObject({
@@ -16,6 +16,21 @@ export const profileInputSchema = z.strictObject({
 });
 
 export type ProfileUpdate = z.output<typeof profileInputSchema>;
+
+export const organizationReviewSchema = z.object({
+  status: organizationStatusSchema,
+  lastDecision: z.object({
+    status: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
+    reason: z.string().nullable(),
+    decidedAt: z.string().datetime(),
+  }).nullable(),
+});
+export type OrganizationReview = z.infer<typeof organizationReviewSchema>;
+
+export async function getOrganizationReview(signal?: AbortSignal): Promise<OrganizationReview> {
+  if (isMockMode()) return mockGetOrganizationReview();
+  return apiRequest('/api/organizations/my/review', organizationReviewSchema, { signal });
+}
 
 export async function updateProfile(input: ProfileUpdate): Promise<User> {
   if (isMockMode()) return mockUpdateProfile(input);

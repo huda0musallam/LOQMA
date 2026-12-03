@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
-import { StatusBadge } from '@/components';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ErrorState, StatusBadge } from '@/components';
 import { useAuth } from '@/features/auth/context';
 import { apiFieldErrors, apiMessage } from '@/features/auth/form-errors';
 import { governorates } from '@/features/locations';
 import { normalizeSyrianPhone } from '@/features/auth/types';
-import { profileInputSchema, updateProfile, type ProfileUpdate } from '@/features/profile/service';
+import { getOrganizationReview, profileInputSchema, updateProfile, type ProfileUpdate } from '@/features/profile/service';
+import { useAsync } from '@/lib/hooks/useAsync';
 import styles from './profile.module.css';
 
 type ProfileDraft = {
@@ -30,7 +31,11 @@ export default function ProfilePage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
-  const canEdit = user?.organization?.status === 'PENDING';
+  const loadReview = useCallback((signal: AbortSignal) => getOrganizationReview(signal), []);
+  const { state: reviewState, retry: retryReview } = useAsync(loadReview);
+  const reviewStatus = reviewState.status === 'success' ? reviewState.data.status : user?.organization?.status;
+  const canEdit = reviewStatus === 'PENDING' || reviewStatus === 'REJECTED' || reviewStatus === 'APPROVED';
+  const establishmentTypeLocked = reviewStatus === 'APPROVED';
 
   useEffect(() => {
     if (!user) return;
@@ -89,6 +94,7 @@ export default function ProfilePage() {
     try {
       const updated = await updateProfile(parsed.data);
       updateUser(updated);
+      retryReview();
       sessionStorage.removeItem(`loqma-profile-draft:${activeUser.id}`);
       setForm(initialDraft(updated));
       setFeedback('تم حفظ بيانات الجهة. حالة الاعتماد الحالية تظهر كما أرسلها الخادم.');
@@ -105,23 +111,34 @@ export default function ProfilePage() {
       <header className={styles.heading}>
         <p className={styles.kicker}>بيانات الجهة</p>
         <h1>الملف الشخصي</h1>
-        <p>{user.profileCompleted ? 'يمكن تعديل الملف ما دامت الجهة قيد المراجعة.' : 'أكمل بيانات الجهة لإتاحة الإجراءات التي تتطلب ملفاً مكتملاً.'}</p>
+        <p>{!user.profileCompleted ? 'أكمل بيانات الجهة لإتاحة الإجراءات التي تتطلب ملفاً مكتملاً.' : reviewStatus === 'APPROVED' ? 'حساب الجهة معتمد. يمكنك تحديث بيانات التواصل.' : reviewStatus === 'REJECTED' ? 'صحّح بيانات الجهة ثم أرسلها للمراجعة من جديد.' : reviewStatus === 'SUSPENDED' ? 'الحساب موقوف. تواصل مع إدارة المنصة لمعرفة الخطوات التالية.' : 'الملف مكتمل والجهة قيد المراجعة.'}</p>
       </header>
       <div className={styles.identity}>
         <div><span>اسم الجهة</span><strong>{organization?.name}</strong></div>
         <div><span>المسؤول</span><strong>{user.fullName}</strong></div>
         <div><span>البريد الإلكتروني</span><bdi dir="ltr">{user.email}</bdi></div>
-        {organization && <div><span>حالة الاعتماد</span><StatusBadge status={organization.status} /></div>}
+        {organization && reviewStatus && <div><span>حالة الاعتماد</span><StatusBadge status={reviewStatus} /></div>}
       </div>
-      {organization && organization.status !== 'APPROVED' && (
+      {organization && (!user.profileCompleted || reviewStatus !== 'APPROVED') && (
         <p className={styles.notice} role="status">
-          {organization.status === 'PENDING' ? 'الجهة قيد التحقق. إكمال هذا الملف لا يغيّر حالة الاعتماد؛ القرار يصدر من الخادم.' : organization.status === 'REJECTED' ? 'الجهة مرفوضة حالياً. لا يمكن تعديل الملف بعد قرار المراجعة.' : 'الجهة موقوفة حالياً. الإجراءات المقيدة يحددها الخادم.'}
+          {!user.profileCompleted ? 'أكمل بيانات الجهة لإرسال الملف للمراجعة. يمكنك استكشاف المساحة حتى ذلك الحين.' : reviewStatus === 'PENDING' ? 'الجهة قيد المراجعة. ستتغير الحالة عند صدور قرار من إدارة المنصة.' : reviewStatus === 'REJECTED' ? 'رُفض الطلب. يمكنك تعديل الملف وإعادة إرساله للمراجعة.' : 'الحساب موقوف؛ لا يمكن تعديل الملف أو استخدام الإجراءات المقيدة.'}
         </p>
+      )}
+      {organization && (reviewStatus === 'REJECTED' || reviewStatus === 'SUSPENDED') && (
+        <section className={styles.reviewNotice} aria-labelledby="review-decision-heading">
+          <h2 id="review-decision-heading">تفاصيل قرار المراجعة</h2>
+          {reviewState.status === 'loading' && <p>جارٍ تحميل تفاصيل القرار…</p>}
+          {reviewState.status === 'error' && <ErrorState message="تعذر تحميل سبب القرار." onRetry={retryReview} />}
+          {reviewState.status === 'success' && <>
+            <p>{reviewState.data.lastDecision?.reason ?? 'لم يضف المسؤول سبباً للقرار.'}</p>
+            {reviewState.data.lastDecision?.decidedAt && <time dateTime={reviewState.data.lastDecision.decidedAt}>{new Intl.DateTimeFormat('ar-SY', { dateStyle: 'medium' }).format(new Date(reviewState.data.lastDecision.decidedAt))}</time>}
+          </>}
+        </section>
       )}
       {organization && (
         <form className={styles.form} onSubmit={submit} noValidate>
           {user.accountType === 'DONOR' && <label>نوع المنشأة
-            <select disabled={!canEdit || busy} value={activeForm.establishmentType} onChange={(event) => change('establishmentType', event.target.value)} aria-invalid={Boolean(errors.establishmentType)}>
+            <select disabled={!canEdit || establishmentTypeLocked || busy} value={activeForm.establishmentType} onChange={(event) => change('establishmentType', event.target.value)} aria-invalid={Boolean(errors.establishmentType)}>
               <option value="">اختر نوع المنشأة</option><option value="RESTAURANT">مطعم</option><option value="BAKERY">مخبز</option>
             </select>{errors.establishmentType && <small className={styles.error}>{errors.establishmentType}</small>}
           </label>}
@@ -138,8 +155,8 @@ export default function ProfilePage() {
           <label>الحي (اختياري)<input disabled={!canEdit || busy} value={activeForm.neighborhood} onChange={(event) => change('neighborhood', event.target.value)} aria-invalid={Boolean(errors.neighborhood)} />{errors.neighborhood && <small className={styles.error}>{errors.neighborhood}</small>}</label>
           <label>الشارع أو أقرب نقطة دالة<input disabled={!canEdit || busy} value={activeForm.address} onChange={(event) => change('address', event.target.value)} aria-invalid={Boolean(errors.address)} />{errors.address && <small className={styles.error}>{errors.address}</small>}</label>
           <label>تفاصيل البناء (اختياري)<input disabled={!canEdit || busy} value={activeForm.buildingDetails} onChange={(event) => change('buildingDetails', event.target.value)} aria-invalid={Boolean(errors.buildingDetails)} />{errors.buildingDetails && <small className={styles.error}>{errors.buildingDetails}</small>}</label>
-          {canEdit && <button className={styles.submit} type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : activeUser.profileCompleted ? 'حفظ بيانات الملف' : 'إكمال الملف وإرساله للمراجعة'}</button>}
-          {!canEdit && <p className={styles.locked}>الملف مقفل بعد قرار المراجعة. تعرض هذه الصفحة الحالة الحالية فقط.</p>}
+          {canEdit && <button className={styles.submit} type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : reviewStatus === 'REJECTED' ? 'إعادة إرسال الملف للمراجعة' : reviewStatus === 'APPROVED' ? 'حفظ بيانات التواصل' : activeUser.profileCompleted ? 'حفظ بيانات الملف' : 'إكمال الملف وإرساله للمراجعة'}</button>}
+          {!canEdit && <p className={styles.locked}>الملف مقفل بسبب تعليق الحساب. تعرض هذه الصفحة الحالة الحالية فقط.</p>}
           {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
         </form>
       )}
