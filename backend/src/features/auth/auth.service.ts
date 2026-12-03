@@ -1,5 +1,5 @@
 import { isUniqueViolation } from '../../db/prisma.js';
-import type { OrganizationType } from '../../generated/prisma/enums.js';
+import type { OrganizationStatus, OrganizationType } from '../../generated/prisma/enums.js';
 import { HttpError, validationError } from '../../lib/http.js';
 import { authRepository, type UserRecord } from './auth.repository.js';
 import type { AdminAccountInput, LoginInput, ProfileInput, RegisterInput } from './auth.schemas.js';
@@ -105,13 +105,21 @@ export async function register(input: RegisterInput): Promise<SignedIn> {
   return { user: toAuthUser(record), session: await issueSession(record.id) };
 }
 
-function profileLocked(): HttpError {
-  return new HttpError(
-    409,
-    'PROFILE_LOCKED',
-    'لا يمكن تعديل بيانات الحساب بعد مراجعته من إدارة المنصة.',
-  );
+function profileLocked(message: string): HttpError {
+  return new HttpError(409, 'PROFILE_LOCKED', message);
 }
+
+/**
+ * The review status an organization has after it saved its profile, or null when its current
+ * status does not allow saving. A rejected organization is submitted for review again; a
+ * suspended one stays as the admin left it.
+ */
+const STATUS_AFTER_SAVING: Record<OrganizationStatus, OrganizationStatus | null> = {
+  PENDING: 'PENDING',
+  REJECTED: 'PENDING',
+  APPROVED: 'APPROVED',
+  SUSPENDED: null,
+};
 
 function establishmentTypeIssue(message: string): HttpError {
   return validationError([{ path: 'body.establishmentType', message }]);
@@ -119,8 +127,12 @@ function establishmentTypeIssue(message: string): HttpError {
 
 /**
  * Step 2 of registration: stores the organization's details and marks the profile as completed.
- * It can be repeated to correct them, but only while the organization is PENDING: what an admin
- * reviewed must not change afterwards. The review status itself is never touched here.
+ * It can be repeated to correct them:
+ * - PENDING: freely, until an admin decides.
+ * - REJECTED: the corrected profile goes back to the review queue (PENDING).
+ * - APPROVED: the contact details only. The establishment type was part of what the admin
+ *   approved, so it cannot change any more.
+ * - SUSPENDED: not at all.
  */
 export async function saveProfile(user: AuthUser, input: ProfileInput): Promise<AuthUser> {
   const { organization } = user;
@@ -139,10 +151,29 @@ export async function saveProfile(user: AuthUser, input: ProfileInput): Promise<
     type = establishmentType;
   }
 
-  if (organization.status !== 'PENDING') throw profileLocked();
-  const saved = await authRepository.saveProfile(organization.id, { ...details, type }, new Date());
-  // An admin decided between the session lookup and this write.
-  if (saved === 0) throw profileLocked();
+  const status = STATUS_AFTER_SAVING[organization.status];
+  if (status === null) {
+    throw profileLocked('لا يمكن تعديل بيانات حساب معلّق. تواصل مع إدارة المنصة.');
+  }
+  if (organization.status === 'APPROVED' && type !== user.role) {
+    throw new HttpError(
+      409,
+      'ESTABLISHMENT_TYPE_LOCKED',
+      'لا يمكن تغيير نوع المنشأة بعد اعتماد الحساب.',
+    );
+  }
+
+  const saved = await authRepository.saveProfile(
+    organization.id,
+    organization.status,
+    { ...details, type, status },
+    new Date(),
+  );
+  // An admin decided between the session lookup and this write: the rules above were checked
+  // against a status the organization no longer has.
+  if (saved === 0) {
+    throw profileLocked('تغيّرت حالة الحساب أثناء الحفظ. حدّث الصفحة وحاول مجدداً.');
+  }
 
   const record = await authRepository.findUserById(user.id);
   if (!record) throw new HttpError(401, 'UNAUTHENTICATED', 'يجب تسجيل الدخول للمتابعة.');

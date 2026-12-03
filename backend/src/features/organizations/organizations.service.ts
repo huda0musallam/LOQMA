@@ -19,6 +19,12 @@ const ACTION_TYPES: Record<ReviewDecision['status'], AdminActionType> = {
   SUSPENDED: 'ORGANIZATION_SUSPENDED',
 };
 
+/** The decision behind a review action; undefined for any other admin action. */
+function decisionOf(type: AdminActionType): ReviewDecision['status'] | undefined {
+  const statuses = Object.keys(ACTION_TYPES) as ReviewDecision['status'][];
+  return statuses.find((status) => ACTION_TYPES[status] === type);
+}
+
 function notFound(): HttpError {
   return new HttpError(404, 'ORGANIZATION_NOT_FOUND', 'المنظمة غير موجودة.');
 }
@@ -56,6 +62,26 @@ export async function getDetail(id: string) {
     donationId: listingId,
   }));
   return { ...present(organization), history };
+}
+
+/**
+ * What an organization may know about its own review: its status and the last decision with
+ * its reason, so a rejected or suspended account learns why. The admin who decided stays
+ * internal, and the removal of a single donation is not a review decision.
+ */
+export async function getOwnReview(organization: { id: string; status: OrganizationStatus }) {
+  const last = await organizationsRepository.findLastAction(
+    organization.id,
+    Object.values(ACTION_TYPES),
+  );
+  const decision = last && decisionOf(last.type);
+  return {
+    status: organization.status,
+    lastDecision:
+      last && decision
+        ? { status: decision, reason: last.reason, decidedAt: last.createdAt }
+        : null,
+  };
 }
 
 /** Applies an admin's review decision and records it; both happen or neither does. */

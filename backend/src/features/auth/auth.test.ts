@@ -38,7 +38,7 @@ interface StoredSession {
 
 // Tests never touch a real database: the repository is replaced by this in-memory store, which
 // keeps the database rules the service relies on: unique emails (reported as Prisma's P2002),
-// and a profile that is only saved while its organization is still PENDING.
+// and a profile that is only saved while its organization still has the status that was read.
 const store = vi.hoisted(() => ({
   users: [] as StoredUser[],
   sessions: [] as StoredSession[],
@@ -51,14 +51,19 @@ vi.mock('./auth.repository.js', () => ({
     findUserByEmail: async (email: string) =>
       store.users.find((user) => user.email === email) ?? null,
     findUserById: async (id: string) => store.users.find((user) => user.id === id) ?? null,
-    saveProfile: async (organizationId: string, profile: object, completedAt: Date) => {
+    saveProfile: async (
+      organizationId: string,
+      from: string,
+      changes: object,
+      completedAt: Date,
+    ) => {
       const organization = store.users
         .map((user) => user.organization)
         .find((candidate) => candidate?.id === organizationId);
       if (!organization) return 0;
       if (store.reviewedMeanwhile) organization.status = store.reviewedMeanwhile;
-      if (organization.status !== 'PENDING') return 0;
-      Object.assign(organization, profile, { profileCompletedAt: completedAt });
+      if (organization.status !== from) return 0;
+      Object.assign(organization, changes, { profileCompletedAt: completedAt });
       return 1;
     },
     createMemberWithOrganization: async (input: {
@@ -714,24 +719,133 @@ describe('PUT /api/auth/profile', () => {
     });
   });
 
-  it.each(['APPROVED', 'REJECTED', 'SUSPENDED'])(
-    'is locked once the organization is %s',
-    async (status) => {
-      const user = seedUser({ status });
+  it('sends a rejected organization back to the review queue with its corrected details', async () => {
+    const user = seedUser({ status: 'REJECTED' });
 
-      const response = await saveProfile(sessionFor(user), {
-        ...profile,
-        establishmentType: 'BAKERY',
-      });
+    const response = await saveProfile(sessionFor(user), {
+      ...profile,
+      establishmentType: 'BAKERY',
+      address: 'شارع الثورة، مقابل البريد',
+    });
 
-      expect(response.status).toBe(409);
-      expect(response.body.error).toMatchObject({
-        code: 'PROFILE_LOCKED',
-        message: 'لا يمكن تعديل بيانات الحساب بعد مراجعته من إدارة المنصة.',
-      });
-      expect(user.organization?.type).toBe('RESTAURANT');
-    },
-  );
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      role: 'BAKERY',
+      profileCompleted: true,
+      organization: { status: 'PENDING', address: 'شارع الثورة، مقابل البريد' },
+    });
+    expect(user.organization).toMatchObject({ status: 'PENDING', type: 'BAKERY' });
+  });
+
+  it('lets an account that was rejected before completing its profile complete it', async () => {
+    const user = seedUser({
+      type: 'CHARITY',
+      status: 'REJECTED',
+      phone: null,
+      governorate: null,
+      district: null,
+      address: null,
+      profileCompletedAt: null,
+    });
+
+    const response = await saveProfile(sessionFor(user), details);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      role: 'CHARITY',
+      profileCompleted: true,
+      organization: { status: 'PENDING', phone: '+963944123456' },
+    });
+  });
+
+  it('lets an approved organization update its contact details and stay approved', async () => {
+    const user = seedUser({ status: 'APPROVED' });
+
+    const response = await saveProfile(sessionFor(user), {
+      ...profile,
+      phone: '0933 555 111',
+      district: 'المزة',
+      address: 'شارع الشيخ سعد، قرب الجامع',
+      buildingDetails: 'الطابق الأول',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      role: 'RESTAURANT',
+      profileCompleted: true,
+      organization: {
+        status: 'APPROVED',
+        phone: '+963933555111',
+        district: 'المزة',
+        address: 'شارع الشيخ سعد، قرب الجامع',
+        buildingDetails: 'الطابق الأول',
+      },
+    });
+    expect(user.organization).toMatchObject({ status: 'APPROVED', phone: '+963933555111' });
+  });
+
+  it('lets an approved charity update its contact details', async () => {
+    const user = seedUser({ type: 'CHARITY', status: 'APPROVED' });
+
+    const response = await saveProfile(sessionFor(user), { ...details, phone: '0933 555 111' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      role: 'CHARITY',
+      organization: { status: 'APPROVED', phone: '+963933555111' },
+    });
+  });
+
+  it('does not let an approved donor change its establishment type', async () => {
+    const user = seedUser({ status: 'APPROVED' });
+
+    const response = await saveProfile(sessionFor(user), {
+      ...profile,
+      establishmentType: 'BAKERY',
+      phone: '0933 555 111',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatchObject({
+      code: 'ESTABLISHMENT_TYPE_LOCKED',
+      message: 'لا يمكن تغيير نوع المنشأة بعد اعتماد الحساب.',
+    });
+    expect(user.organization).toMatchObject({
+      type: 'RESTAURANT',
+      status: 'APPROVED',
+      phone: '+963944123456',
+    });
+  });
+
+  it('is locked while the organization is suspended', async () => {
+    const user = seedUser({ status: 'SUSPENDED' });
+
+    const response = await saveProfile(sessionFor(user), { ...profile, phone: '0933 555 111' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatchObject({
+      code: 'PROFILE_LOCKED',
+      message: 'لا يمكن تعديل بيانات حساب معلّق. تواصل مع إدارة المنصة.',
+    });
+    expect(user.organization).toMatchObject({ status: 'SUSPENDED', phone: '+963944123456' });
+  });
+
+  it('does not pull an organization back to review when an admin approved it meanwhile', async () => {
+    const user = seedUser({ status: 'REJECTED' });
+    store.reviewedMeanwhile = 'APPROVED';
+
+    const response = await saveProfile(sessionFor(user), {
+      ...profile,
+      establishmentType: 'BAKERY',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatchObject({
+      code: 'PROFILE_LOCKED',
+      message: 'تغيّرت حالة الحساب أثناء الحفظ. حدّث الصفحة وحاول مجدداً.',
+    });
+    expect(user.organization).toMatchObject({ status: 'APPROVED', type: 'RESTAURANT' });
+  });
 
   it('is locked when a review decision lands while the form is being sent', async () => {
     const user = seedUser();

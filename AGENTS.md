@@ -16,7 +16,8 @@ the Arabic RTL layout, the API client, shared middleware, `/api/health`, and bac
 authentication (`/api/auth`: registration in two steps (sign-up, then profile completion),
 sign-in, sign-out, sessions;
 models `Organization`, `User`, `Session`), organization review by admins
-(`/api/admin/organizations`, the create-admin script; model `AdminAction`), food listings
+(`/api/admin/organizations`, the organization's own view at `/api/organizations/my/review`,
+the create-admin script; model `AdminAction`), food listings
 with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry,
 photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`:
 immediate hold, cancellation, handover, receipt confirmation, expiry; model
