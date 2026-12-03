@@ -11,6 +11,7 @@
     "node": "^22.22.2 || >=24.15.0"
   },
   "scripts": {
+    "dev": "npm run dev:frontend",
     "postinstall": "prisma generate",
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
