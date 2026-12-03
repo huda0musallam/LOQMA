@@ -9,16 +9,16 @@ import { ApiModeNotice, StatusBadge } from '@/components/ui';
 import styles from './layouts.module.css';
 
 export function AuthLayout({ children }: { children: ReactNode }) {
-  const isLogin = usePathname() === '/login';
+  const isCenteredAuth = ['/login', '/register'].includes(usePathname());
   return <div className={styles.auth}>
     <a className={styles.skipLink} href="#main-content">انتقل إلى المحتوى الرئيسي</a>
-    {!isLogin && <><Link href="/" className={styles.brand} aria-label="لقمة، الصفحة الرئيسية">لقمة</Link><ApiModeNotice /></>}
-    <div className={`${styles.authLayout} ${isLogin ? styles.authLayoutCentered : ''}`}>
-      {!isLogin && <aside className={styles.authArt} aria-label="مشاركة الطعام تحفظ النعمة">
+    {!isCenteredAuth && <><Link href="/" className={styles.brand} aria-label="لقمة، الصفحة الرئيسية">لقمة</Link><ApiModeNotice /></>}
+    <div className={`${styles.authLayout} ${isCenteredAuth ? styles.authLayoutCentered : ''}`}>
+      {!isCenteredAuth && <aside className={styles.authArt} aria-label="مشاركة الطعام تحفظ النعمة">
         <Image src="/assets/illustrations/shared-meal.png" alt="أيدٍ تتشارك الطعام حول مائدة شامية" width={1368} height={912} sizes="(max-width: 767px) 100vw, 540px" />
         <p>نعمةٌ تُحفظ، وخيرٌ يمتد.</p>
       </aside>}
-      <main id="main-content" className={`${styles.authPanel} ${isLogin ? styles.authPanelCentered : ''}`}>{children}</main>
+      <main id="main-content" className={`${styles.authPanel} ${isCenteredAuth ? styles.authPanelCentered : ''}`}>{children}</main>
     </div>
   </div>;
 }
