@@ -2,8 +2,9 @@
 
 Implemented: the health checks, authentication (`/api/auth`), organization review
 (`/api/admin/organizations`), donations with their photo (`/api/donations`), reservations
-(`/api/reservations`) and today's public impact (`/api/impact/today`). The other business
-endpoints (reports, dashboards) are added here by the team member who builds each feature,
+(`/api/reservations`), today's public impact (`/api/impact/today`) and reports (`/api/reports`,
+`/api/admin/reports`). The other business endpoints (dashboards, admin moderation of donations)
+are added here by the team member who builds each feature,
 **before** implementing it.
 
 Agree on each endpoint here **before** building its frontend and backend, so both sides can work
@@ -451,6 +452,102 @@ type ImpactToday = {
   of the server or of the visitor.
 - Public: no session is needed. The response carries `Cache-Control: public, max-age=60`, so the
   number may be up to a minute old.
+
+## Reports (`/api/reports`, `/api/admin/reports`)
+
+A member of an approved organization reports a problem with a donation or with a reservation:
+suspected unsafe food, information that does not match the food, a party that did not come to
+the pickup, or misconduct. Admins review each report and record their decision.
+
+| Method | Path                            | Auth                                       | Request                                                             | Success                           | Errors                                                                                                                                                                                      |
+| ------ | ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/reports`                  | approved `CHARITY`, `RESTAURANT`, `BAKERY` | body `CreateReport`                                                 | `201 { data: Report }`            | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `403 PROFILE_INCOMPLETE`, `403 ORGANIZATION_NOT_APPROVED`, `404 DONATION_NOT_FOUND`, `404 RESERVATION_NOT_FOUND`, `409 REPORT_ALREADY_OPEN` |
+| GET    | `/api/reports/my`               | `CHARITY`, `RESTAURANT`, `BAKERY`          | query `status?`, `page?`, `pageSize?`                               | `200 { data: Page<Report> }`      | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`                                                                                                                                              |
+| GET    | `/api/reports/:id`              | the organization that reported             | none                                                                | `200 { data: Report }`            | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 REPORT_NOT_FOUND`                                                                                                                      |
+| GET    | `/api/admin/reports`            | `ADMIN`                                    | query `status?`, `reason?`, `organizationId?`, `page?`, `pageSize?` | `200 { data: Page<AdminReport> }` | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`                                                                                                                                              |
+| GET    | `/api/admin/reports/:id`        | `ADMIN`                                    | none                                                                | `200 { data: AdminReport }`       | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 REPORT_NOT_FOUND`                                                                                                                      |
+| PATCH  | `/api/admin/reports/:id/status` | `ADMIN`                                    | body `ReportDecision`                                               | `200 { data: AdminReport }`       | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 REPORT_NOT_FOUND`, `409 INVALID_REPORT_STATUS`                                                                                         |
+
+```ts
+type ReportReason = 'UNSAFE_FOOD' | 'INACCURATE_INFORMATION' | 'NO_SHOW' | 'MISCONDUCT' | 'OTHER';
+type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
+
+// Send exactly one of donationId and reservationId.
+type CreateReport = {
+  donationId?: string; // UUID: a report about a donation (charities only)
+  reservationId?: string; // UUID: a report about a reservation the caller is a party of
+  reason: ReportReason; // NO_SHOW needs a reservationId
+  description: string; // 10 to 1000: what happened, in the reporter's words
+};
+
+type Report = {
+  id: string;
+  reason: ReportReason;
+  description: string;
+  status: ReportStatus;
+  donation: { id: string; title: string }; // always present, also for a reservation report
+  reservationId: string | null; // null when the report is about the donation as a whole
+  // Who the report is about: the donor of the donation, or the other party of the reservation.
+  reportedOrganization: { id: string; name: string; type: 'RESTAURANT' | 'BAKERY' | 'CHARITY' };
+  resolutionNote: string | null; // the admin's answer to the reporter; null while OPEN
+  resolvedAt: string | null;
+  createdAt: string;
+};
+
+type AdminReport = Omit<Report, 'reportedOrganization'> & {
+  reportedOrganization: {
+    id: string;
+    name: string;
+    type: 'RESTAURANT' | 'BAKERY' | 'CHARITY';
+    status: OrganizationStatus;
+    phone: string | null;
+  };
+  reporter: {
+    organization: {
+      id: string;
+      name: string;
+      type: 'RESTAURANT' | 'BAKERY' | 'CHARITY';
+      phone: string | null;
+    };
+    user: { id: string; fullName: string }; // the member who wrote the report
+  };
+  // The reservation the report is about, when there is one.
+  reservation: {
+    id: string;
+    status: ReservationStatus;
+    quantity: number;
+    receivedQuantity: number | null;
+  } | null;
+  resolvedBy: { id: string; fullName: string } | null; // the admin who decided
+};
+
+type ReportDecision = {
+  status: 'RESOLVED' | 'DISMISSED';
+  note: string; // 5 to 500, required: it is shown to the reporter as resolutionNote
+};
+```
+
+- **Two kinds of report.** With `donationId`, a charity reports a donation it can see; the report
+  is about the donor. With `reservationId`, either party of that reservation reports it: the
+  charity about the donor, or the donor about the charity. A donor that sends `donationId` gets
+  `403 FORBIDDEN`; a reservation of other organizations gives `404 RESERVATION_NOT_FOUND`.
+- **Any status can be reported:** an expired donation or a completed reservation too, since
+  problems are often noticed after the pickup.
+- **One open report per target:** while an organization has an `OPEN` report about a donation
+  (or about a reservation), a second one about the same target gives `409 REPORT_ALREADY_OPEN`.
+  After the admin decides, it can report again.
+- **Who sees a report:** the organization that wrote it (`/my`, `/:id`) and admins. The reported
+  organization does not see it and is not told who reported. Any other caller gets
+  `404 REPORT_NOT_FOUND`.
+- **Admin list:** newest first. `status=OPEN` is the review queue; `organizationId` returns the
+  reports about one organization.
+- **Decision:** an `OPEN` report becomes `RESOLVED` (the report was justified and handled) or
+  `DISMISSED` (no action). The admin, the time and the note are recorded on the report, and a
+  decided report cannot be changed: `409 INVALID_REPORT_STATUS`. The decision changes nothing
+  else by itself; to act on an organization the admin uses
+  `PATCH /api/admin/organizations/:id/status`.
+- LOQMA does not inspect food. A report records what an organization states; show the
+  responsibility notice next to the report form.
 
 ## Template for new endpoints
 

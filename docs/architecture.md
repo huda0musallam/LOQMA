@@ -69,7 +69,8 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
   donations `DONATION_NOT_FOUND`, `INVALID_DONATION_STATUS`, `QUANTITY_BELOW_RESERVED`,
   `ORGANIZATION_NOT_APPROVED`, `IMAGE_NOT_FOUND`, `UNSUPPORTED_IMAGE_TYPE`, and from
   reservations `RESERVATION_NOT_FOUND`, `INVALID_RESERVATION_STATUS`, `INSUFFICIENT_QUANTITY`,
-  `DONATION_UNAVAILABLE`, `DONATION_EXPIRED`.
+  `DONATION_UNAVAILABLE`, `DONATION_EXPIRED`, and from reports `REPORT_NOT_FOUND`,
+  `REPORT_ALREADY_OPEN`, `INVALID_REPORT_STATUS`.
 - Built-in Zod messages use the Arabic locale (`z.config(z.locales.ar())` in `app.ts`); give
   important fields explicit Arabic messages. Reusable helpers live in `lib/schemas.ts`
   (`idParamSchema`, `paginationShape`, `toSkipTake`, `requiredText`, `optionalText`).
@@ -325,6 +326,38 @@ Implemented in `backend/src/features/impact/` and mounted at `/api/impact` (see
 - **Tests:** `impact.test.ts` against the in-memory store and `syriaTime.test.ts`; the SQL itself
   was verified by hand on the development database.
 - **Not built yet:** totals over longer periods, and the per-organization dashboards.
+
+## Reports
+
+Implemented in `backend/src/features/reports/` (see [API-CONTRACT.md](API-CONTRACT.md)). Two
+routers in one file: `/api/reports` for organization members and `/api/admin/reports` for
+admins. Model `Report`, table `reports`.
+
+- **Two targets:** a donation (reported by a charity that can see it, about its donor) or a
+  reservation (reported by either of its two parties, about the other one). The service works
+  out who the report is about and stores it (`reportedOrganizationId`); the request never
+  states it. A report about a reservation also stores its listing, so every report has one.
+- **Who may report:** a member of an organization that is `APPROVED` and has a completed
+  profile. Reading one's own reports has no approval check.
+- **One open report per target** for each organization: checked with a count before the
+  insert (`409 REPORT_ALREADY_OPEN`). Two simultaneous requests could both pass; the result is
+  two similar reports in the admin queue, which is harmless, so there is no lock.
+- **Privacy:** a report is returned to the organization that wrote it and to admins. The
+  reported organization never sees it or learns who reported. The reporter's view leaves out
+  the writer, the deciding admin and contact details; the admin view has them.
+- **Decision:** `OPEN` → `RESOLVED` or `DISMISSED`, once, with a required note that the
+  reporter reads. It is one conditional update (`WHERE status = 'OPEN'`), so of two admins
+  deciding at the same time one gets `409 INVALID_REPORT_STATUS`.
+- **Audit:** the decision (admin, time, note) is written on the report row and can never be
+  changed; a CHECK constraint keeps those three columns set exactly when the report is not
+  `OPEN`. It is not copied to `admin_actions`, which records decisions about organizations.
+- **A decision changes nothing else.** To act on a reported organization the admin suspends
+  it through organization review, which is recorded there.
+- **Tests:** `reports.test.ts` against the in-memory store. The Prisma queries, the race
+  between two decisions and the CHECK constraints were verified by hand on the development
+  database.
+- **Not built yet:** letting an admin stop a single donation, notifying the reporter, and
+  attaching photos to a report.
 
 ## Splitting work across the team
 

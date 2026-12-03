@@ -1,5 +1,5 @@
 // In-memory stand-ins for the repositories, shared by the API tests of the features that work
-// on the same data (donations, photos, reservations). Tests never touch a real database; this
+// on the same data (donations, photos, reservations, reports). Tests never touch a real database; this
 // module keeps the database behaviours the services rely on: filters and ordering, conditional
 // updates, and transactions that leave nothing behind when they fail.
 //
@@ -81,6 +81,23 @@ export interface StoredReservation {
   createdAt: Date;
 }
 
+export interface StoredReport {
+  id: string;
+  reporterOrganizationId: string;
+  reporterId: string;
+  /** Who the report is about. */
+  reportedOrganizationId: string;
+  listingId: string;
+  reservationId: string | null;
+  reason: string;
+  description: string;
+  status: string;
+  resolutionNote: string | null;
+  resolvedAt: Date | null;
+  resolvedById: string | null;
+  createdAt: Date;
+}
+
 /** A transaction of the fake: it remembers which listing rows it locked. */
 export interface FakeTx {
   lockedListings: Set<string>;
@@ -98,6 +115,7 @@ export const NEW_CHARITY_ORG = '28888888-8888-4888-8888-888888888888';
 export const UNKNOWN_ID = '2f3c1b6e-8a47-4d0e-9c55-7e1b2a3c4d5e';
 export const DONOR_USER = 'a1111111-0000-4000-8000-000000000001';
 export const CHARITY_USER = 'd4444444-0000-4000-8000-000000000004';
+export const ADMIN_USER = 'e5555555-0000-4000-8000-000000000005';
 export const HOUR_MS = 60 * 60 * 1000;
 
 /** Session token → who is signed in. Sessions themselves are covered by auth.test.ts. */
@@ -158,6 +176,7 @@ export const store = {
   listings: [] as StoredListing[],
   images: [] as StoredImage[],
   reservations: [] as StoredReservation[],
+  reports: [] as StoredReport[],
 };
 
 function organization(
@@ -217,6 +236,7 @@ export function resetStore(): void {
   store.listings = [];
   store.images = [];
   store.reservations = [];
+  store.reports = [];
 }
 
 export function inHours(hours: number): Date {
@@ -716,5 +736,207 @@ export const impactRepositoryFake = {
       totals.set(quantityUnit, total);
     }
     return [...totals.values()];
+  },
+};
+
+// ── Reports ────────────────────────────────────────────────────────────────────────────────
+
+function organizationById(id: string): StoredOrganization {
+  const found = store.organizations.find((candidate) => candidate.id === id);
+  if (!found) throw new Error('Test report without its organization.');
+  return found;
+}
+
+/** A report as the store holds it now. */
+export function storedReport(id: string): StoredReport {
+  const report = store.reports.find((candidate) => candidate.id === id);
+  if (!report) throw new Error('Report not in the store.');
+  return report;
+}
+
+/** An open report by the first charity about a donation; about the donor unless overridden. */
+export function seedReport(
+  listing: StoredListing,
+  overrides: Partial<Omit<StoredReport, 'listingId'>> = {},
+): StoredReport {
+  const report: StoredReport = {
+    id: crypto.randomUUID(),
+    reporterOrganizationId: CHARITY_ORG,
+    reporterId: CHARITY_USER,
+    reportedOrganizationId: listing.organizationId,
+    listingId: listing.id,
+    reservationId: null,
+    reason: 'UNSAFE_FOOD',
+    description: 'رائحة الطعام غير طبيعية عند الاستلام.',
+    status: 'OPEN',
+    resolutionNote: null,
+    resolvedAt: null,
+    resolvedById: null,
+    createdAt: new Date('2026-12-02T12:00:00.000Z'),
+    ...overrides,
+  };
+  store.reports.push(report);
+  return report;
+}
+
+/** Like the reporter's query: the report, its donation and the name of whom it is about. */
+function toReportRow(report: StoredReport) {
+  const reported = organizationById(report.reportedOrganizationId);
+  const listing = stored(report.listingId);
+  return {
+    id: report.id,
+    reason: report.reason,
+    description: report.description,
+    status: report.status,
+    reservationId: report.reservationId,
+    resolutionNote: report.resolutionNote,
+    resolvedAt: report.resolvedAt,
+    createdAt: report.createdAt,
+    listing: { id: listing.id, title: listing.title },
+    reportedOrganization: { id: reported.id, name: reported.name, type: reported.type },
+  };
+}
+
+/** Like the admin's query: also both organizations' contact, the writer and the reservation. */
+function toAdminReportRow(report: StoredReport) {
+  const reported = organizationById(report.reportedOrganizationId);
+  const reporter = organizationById(report.reporterOrganizationId);
+  const reservation = report.reservationId ? storedReservation(report.reservationId) : null;
+  return {
+    ...toReportRow(report),
+    reportedOrganization: {
+      id: reported.id,
+      name: reported.name,
+      type: reported.type,
+      status: reported.status,
+      phone: reported.phone,
+    },
+    reporterOrganization: {
+      id: reporter.id,
+      name: reporter.name,
+      type: reporter.type,
+      phone: reporter.phone,
+    },
+    reporter: { id: report.reporterId, fullName: 'مستخدم تجريبي' },
+    reservation: reservation
+      ? {
+          id: reservation.id,
+          status: reservation.status,
+          quantity: reservation.quantity,
+          receivedQuantity: reservation.receivedQuantity,
+        }
+      : null,
+    resolvedBy: report.resolvedById ? { id: report.resolvedById, fullName: 'مدير المنصة' } : null,
+  };
+}
+
+function newestFirst(a: StoredReport, b: StoredReport): number {
+  return b.createdAt.getTime() - a.createdAt.getTime();
+}
+
+export const reportsRepositoryFake = {
+  create: async (
+    data: Pick<
+      StoredReport,
+      | 'reporterOrganizationId'
+      | 'reporterId'
+      | 'reportedOrganizationId'
+      | 'listingId'
+      | 'reservationId'
+      | 'reason'
+      | 'description'
+    >,
+  ) => {
+    const report: StoredReport = {
+      ...data,
+      id: crypto.randomUUID(),
+      status: 'OPEN',
+      resolutionNote: null,
+      resolvedAt: null,
+      resolvedById: null,
+      createdAt: new Date(),
+    };
+    store.reports.push(report);
+    return { id: report.id };
+  },
+
+  /** Open reports of one organization about exactly this target. */
+  countOpen: async (target: {
+    reporterOrganizationId: string;
+    listingId: string;
+    reservationId: string | null;
+  }) =>
+    store.reports.filter(
+      (report) =>
+        report.status === 'OPEN' &&
+        report.reporterOrganizationId === target.reporterOrganizationId &&
+        report.listingId === target.listingId &&
+        report.reservationId === target.reservationId,
+    ).length,
+
+  findForReporter: async (id: string, organizationId: string) => {
+    const report = store.reports.find(
+      (candidate) => candidate.id === id && candidate.reporterOrganizationId === organizationId,
+    );
+    return report ? toReportRow(report) : null;
+  },
+
+  listForReporter: async (filters: {
+    organizationId: string;
+    status?: string;
+    skip: number;
+    take: number;
+  }) => {
+    const matching = store.reports
+      .filter(
+        (report) =>
+          report.reporterOrganizationId === filters.organizationId &&
+          (!filters.status || report.status === filters.status),
+      )
+      .sort(newestFirst);
+    return {
+      items: matching.slice(filters.skip, filters.skip + filters.take).map(toReportRow),
+      total: matching.length,
+    };
+  },
+
+  findForAdmin: async (id: string) => {
+    const report = store.reports.find((candidate) => candidate.id === id);
+    return report ? toAdminReportRow(report) : null;
+  },
+
+  listForAdmin: async (filters: {
+    status?: string;
+    reason?: string;
+    reportedOrganizationId?: string;
+    skip: number;
+    take: number;
+  }) => {
+    const matching = store.reports
+      .filter(
+        (report) =>
+          (!filters.status || report.status === filters.status) &&
+          (!filters.reason || report.reason === filters.reason) &&
+          (!filters.reportedOrganizationId ||
+            report.reportedOrganizationId === filters.reportedOrganizationId),
+      )
+      .sort(newestFirst);
+    return {
+      items: matching.slice(filters.skip, filters.skip + filters.take).map(toAdminReportRow),
+      total: matching.length,
+    };
+  },
+
+  /** Conditional update: only while the report is still OPEN. */
+  decide: async (
+    id: string,
+    decision: Pick<StoredReport, 'status' | 'resolutionNote' | 'resolvedAt' | 'resolvedById'>,
+  ) => {
+    const report = store.reports.find(
+      (candidate) => candidate.id === id && candidate.status === 'OPEN',
+    );
+    if (!report) return 0;
+    Object.assign(report, decision);
+    return 1;
   },
 };

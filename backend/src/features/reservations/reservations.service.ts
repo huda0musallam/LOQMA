@@ -16,7 +16,7 @@ import type {
 // transaction. Every change below runs under the listing's row lock, so two requests can never
 // use the same quantity, and a reservation never leaves a status twice.
 
-function notFound(): HttpError {
+export function reservationNotFound(): HttpError {
   return new HttpError(404, 'RESERVATION_NOT_FOUND', 'الحجز غير موجود.');
 }
 
@@ -46,10 +46,10 @@ function present(record: ReservationRecord) {
  */
 async function findForAction(user: AuthUser, id: string, side: 'charity' | 'donor') {
   const parties = await reservationsRepository.findParties(id);
-  if (!parties) throw notFound();
+  if (!parties) throw reservationNotFound();
 
   const actor = side === 'charity' ? parties.organizationId : parties.listing.organizationId;
-  if (user.organization?.id !== actor) throw notFound();
+  if (user.organization?.id !== actor) throw reservationNotFound();
   return parties;
 }
 
@@ -66,11 +66,11 @@ export async function getDetail(viewer: AuthUser, id: string) {
     parties !== null &&
     viewer.organization !== null &&
     [parties.organizationId, parties.listing.organizationId].includes(viewer.organization.id);
-  if (!parties || !(isParty || viewer.role === 'ADMIN')) throw notFound();
+  if (!parties || !(isParty || viewer.role === 'ADMIN')) throw reservationNotFound();
 
   await expireOverdue(new Date(), parties.listingId);
   const record = await reservationsRepository.findDetail(id);
-  if (!record) throw notFound();
+  if (!record) throw reservationNotFound();
   return present(record);
 }
 
@@ -79,7 +79,7 @@ export async function listMine(user: AuthUser, query: MyReservationsQuery) {
   await expireOverdue(new Date());
 
   const organizationId = user.organization?.id;
-  if (!organizationId) throw notFound();
+  if (!organizationId) throw reservationNotFound();
   const party =
     user.role === 'CHARITY'
       ? { charityOrganizationId: organizationId }

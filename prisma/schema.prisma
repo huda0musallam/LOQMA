@@ -91,6 +91,9 @@ model Organization {
   listings     FoodListing[]
   reservations PickupReservation[]
 
+  reportsFiled    Report[] @relation("ReportReporterOrganization")
+  reportsReceived Report[] @relation("ReportReportedOrganization")
+
   @@index([status, createdAt])
   @@map("organizations")
 }
@@ -114,6 +117,9 @@ model User {
   reservationsHandedOver PickupReservation[] @relation("ReservationPickedUpBy")
   reservationsCompleted  PickupReservation[] @relation("ReservationCompletedBy")
   reservationsCancelled  PickupReservation[] @relation("ReservationCancelledBy")
+
+  reportsWritten  Report[] @relation("ReportReporter")
+  reportsResolved Report[] @relation("ReportResolvedBy")
 
   @@index([organizationId])
   @@map("users")
@@ -225,6 +231,7 @@ model FoodListing {
   organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   image        FoodImage?
   reservations PickupReservation[]
+  reports      Report[]
 
   @@index([status, pickupDeadline])
   @@index([organizationId, createdAt])
@@ -296,10 +303,74 @@ model PickupReservation {
   pickedUpBy   User?        @relation("ReservationPickedUpBy", fields: [pickedUpById], references: [id], onDelete: Restrict)
   completedBy  User?        @relation("ReservationCompletedBy", fields: [completedById], references: [id], onDelete: Restrict)
   cancelledBy  User?        @relation("ReservationCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  reports      Report[]
 
   @@index([listingId, status])
   @@index([organizationId, createdAt])
   // The public impact numbers: receipts confirmed in a period (features/impact).
   @@index([status, completedAt])
   @@map("pickup_reservations")
+}
+
+// ── Reports (features/reports) ─────────────────────────────────────────────────────────────
+
+enum ReportReason {
+  UNSAFE_FOOD
+  /// The food does not match what the listing states (quantity, ingredients, allergens).
+  INACCURATE_INFORMATION
+  /// The other party did not come to the pickup. Only for a report about a reservation.
+  NO_SHOW
+  MISCONDUCT
+  OTHER
+
+  @@map("report_reason")
+}
+
+/// OPEN: waiting for an admin. RESOLVED: justified and handled. DISMISSED: no action.
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+
+  @@map("report_status")
+}
+
+/// A complaint by one organization about a listing or about one of its reservations. Rows are
+/// never deleted. The admin's decision is written once on the row itself (who, when, note),
+/// which is its audit record (CHECK in the migration).
+model Report {
+  id                     String       @id @default(uuid()) @db.Uuid
+  reporterOrganizationId String       @map("reporter_organization_id") @db.Uuid
+  /// The member who wrote the report.
+  reporterId             String       @map("reporter_id") @db.Uuid
+  /// Who the report is about: the donor of the listing, or the other party of the reservation.
+  reportedOrganizationId String       @map("reported_organization_id") @db.Uuid
+  /// Always set, also for a report about a reservation (its listing).
+  listingId              String       @map("listing_id") @db.Uuid
+  /// Null when the report is about the listing as a whole.
+  reservationId          String?      @map("reservation_id") @db.Uuid
+  reason                 ReportReason
+  description            String       @db.VarChar(1000)
+  status                 ReportStatus @default(OPEN)
+  /// The admin's answer, shown to the reporter.
+  resolutionNote         String?      @map("resolution_note") @db.VarChar(500)
+  resolvedAt             DateTime?    @map("resolved_at")
+  resolvedById           String?      @map("resolved_by_id") @db.Uuid
+  createdAt              DateTime     @default(now()) @map("created_at")
+  updatedAt              DateTime     @updatedAt @map("updated_at")
+
+  reporterOrganization Organization       @relation("ReportReporterOrganization", fields: [reporterOrganizationId], references: [id], onDelete: Restrict)
+  reporter             User               @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  reportedOrganization Organization       @relation("ReportReportedOrganization", fields: [reportedOrganizationId], references: [id], onDelete: Restrict)
+  listing              FoodListing        @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  reservation          PickupReservation? @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  resolvedBy           User?              @relation("ReportResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  // The admin queue (by status) and the unfiltered admin list, newest first.
+  @@index([status, createdAt])
+  // "My reports", and the check for an open report about the same target.
+  @@index([reporterOrganizationId, createdAt])
+  // The reports about one organization.
+  @@index([reportedOrganizationId, createdAt])
+  @@map("reports")
 }

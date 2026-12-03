@@ -4,7 +4,7 @@ Project-specific instructions for building and maintaining LOQMA. Read this file
 
 ## Current Stage: Project Foundation Only
 
-The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration in two steps (sign-up, then profile completion), sign-in, sign-out, sessions; models `Organization`, `User`, `Session`), organization review by admins (`/api/admin/organizations`, the create-admin script; model `AdminAction`), food listings with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry, photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`: immediate hold, cancellation, handover, receipt confirmation, expiry; model `PickupReservation`), and today's public impact (`/api/impact/today`: quantities confirmed as received, per unit). **Not implemented:** reports, the other impact statistics and dashboards, audit and the remaining admin features, their database models, and their pages.
+The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration in two steps (sign-up, then profile completion), sign-in, sign-out, sessions; models `Organization`, `User`, `Session`), organization review by admins (`/api/admin/organizations`, the create-admin script; model `AdminAction`), food listings with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry, photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`: immediate hold, cancellation, handover, receipt confirmation, expiry; model `PickupReservation`), today's public impact (`/api/impact/today`: quantities confirmed as received, per unit), and reports (`/api/reports`, `/api/admin/reports`: about a donation or a reservation, decided by admins; model `Report`). **Not implemented:** the other impact statistics and dashboards, a general audit log and the remaining admin features (moderating single donations), their database models, and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. Sections 7–12 describe approved requirements and decisions for when those features are assigned; they are not a request to build them.
 - Do not add Prisma models or migrations outside an assigned feature.
@@ -433,7 +433,7 @@ frontend/src/
   types/                 shared types
   config/site.ts         app name, description, navigation
   styles/                tokens.css (design tokens), global.css (Tailwind import + @theme mapping)
-prisma/schema.prisma     models (auth, review, listings, reservations); prisma.config.ts holds connection URLs (Prisma 7)
+prisma/schema.prisma     models (auth, review, listings, reservations, reports); prisma.config.ts holds connection URLs (Prisma 7)
 ```
 
 The backend is organized **by feature**, not by layer, so team members can work on separate features with few merge conflicts. Do not introduce top-level `controllers/` or `services/` folders. Do not add new layers, folders or dependencies without a concrete need, and explain any new dependency.

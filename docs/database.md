@@ -58,8 +58,9 @@ disposable development database. Never run `migrate dev` or `migrate reset` agai
 The schema holds the authentication models (`Organization`, `User`, `Session`), `AdminAction`
 (the audit record of organization review decisions), `FoodListing` (surplus food published by
 a restaurant or bakery; "donation" in the API), `FoodImage` (its photo: the bytes are in their
-own table so listing queries never load them) and `PickupReservation` (a quantity of a listing
-held by a charity, with its handover and its confirmed received quantity). Each further feature
+own table so listing queries never load them), `PickupReservation` (a quantity of a listing
+held by a charity, with its handover and its confirmed received quantity) and `Report` (a
+complaint about a listing or a reservation, with the admin's decision). Each further feature
 adds the models it needs, following the same conventions:
 
 ```prisma
@@ -91,8 +92,8 @@ parallel produces conflicting migration folders.
 
 ## Tests
 
-Automated tests never use a real database. `health.test.ts` mocks `db/prisma.js`; the donation
-and reservation tests replace their repositories with the in-memory store in
+Automated tests never use a real database. `health.test.ts` mocks `db/prisma.js`; the donation,
+reservation, impact and report tests replace their repositories with the in-memory store in
 `backend/src/testing/memoryStore.ts` (test-only, excluded from the build). If you add
 database integration tests later, give them a separate test database through their own
 environment variable. Never point them at Neon production.
