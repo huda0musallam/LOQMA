@@ -1,0 +1,19 @@
+.state,.error { display:grid; justify-items:center; gap:12px; padding:32px 20px; text-align:center; background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-lg); }
+.error { color:var(--color-danger); }
+.error button { padding:8px 18px; border:1px solid currentColor; border-radius:8px; background:transparent; color:inherit; cursor:pointer; }
+.spinner { width:24px; height:24px; border:3px solid var(--color-border); border-top-color:var(--color-primary); border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.badge { display:inline-flex; align-items:center; padding:2px 10px; border-radius:999px; background:#e6eadc; color:#4b6034; font-size:.8125rem; white-space:nowrap; }
+.status_RESERVED,.status_PICKED_UP { background:#e3eff0; color:#315f69; }
+.status_CANCELLED,.status_REJECTED { background:#f5e4e1; color:#a13d35; }
+.status_EXPIRED { background:#eceae5; color:#59636b; }
+.status_PENDING { background:#fff2c7; color:#78540e; }
+.foodCard { overflow:hidden; border:1px solid var(--color-border); border-radius:12px; background:var(--color-surface); }
+.foodImage,.imageFallback { width:100%; aspect-ratio:4/3; object-fit:cover; }
+.imageFallback { display:grid; place-items:center; background:#e7eadb; color:#4b6034; font-size:2rem; font-weight:700; }
+.foodBody { display:grid; gap:8px; padding:16px; }
+.foodBody h2 { font-size:1.25rem; }
+.foodBody p,.foodMeta { color:var(--color-text-muted); }
+.foodMeta { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:.875rem; }
+.foodBody a { justify-self:start; font-weight:600; }
+@media(prefers-reduced-motion:reduce){.spinner{animation:none}}

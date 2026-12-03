@@ -66,6 +66,7 @@ export async function apiRequest<S extends z.ZodType>(
   try {
     response = await fetch(`${baseUrl}${path}`, {
       method,
+      credentials: 'include',
       signal,
       headers: {
         Accept: 'application/json',
