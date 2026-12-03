@@ -13,7 +13,8 @@ receipt records; it never inspects or certifies food safety.
 The repository is a **technical foundation**. Implemented: Express/Next.js/Prisma infrastructure,
 the Arabic RTL layout, the API client, shared middleware, `/api/health`, and backend
 authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions;
-models `Organization`, `User`, `Session`). **Not implemented:** organization review, food
+models `Organization`, `User`, `Session`), and organization review by admins
+(`/api/admin/organizations`, the create-admin script; model `AdminAction`). **Not implemented:** food
 listings, reservations, reports, impact, audit, admin, their database models and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. The

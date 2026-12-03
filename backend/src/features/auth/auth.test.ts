@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import request, { type Response } from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
+import { adminAccountSchema } from './auth.schemas.js';
+import { createAdmin } from './auth.service.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 interface StoredOrganization {
@@ -60,6 +62,19 @@ vi.mock('./auth.repository.js', () => ({
         fullName: input.fullName,
         role: 'MEMBER',
         organization: { id: crypto.randomUUID(), status: 'PENDING', ...input.organization },
+      };
+      store.users.push(user);
+      return user;
+    },
+    createAdmin: async (input: { email: string; passwordHash: string; fullName: string }) => {
+      if (store.users.some((user) => user.email === input.email)) {
+        throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
+      }
+      const user: StoredUser = {
+        id: crypto.randomUUID(),
+        ...input,
+        role: 'ADMIN',
+        organization: null,
       };
       store.users.push(user);
       return user;
@@ -454,5 +469,64 @@ describe('POST /api/auth/logout', () => {
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe('CSRF_REJECTED');
     expect(store.sessions).toHaveLength(1);
+  });
+});
+
+describe('createAdmin', () => {
+  const admin = {
+    email: 'admin@example.com',
+    fullName: 'مدير المنصة',
+    password: 'AdminPassword123',
+  };
+
+  it('creates an administrator with no organization who can sign in', async () => {
+    await createAdmin(admin);
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ email: admin.email, password: admin.password });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual({
+      id: expect.any(String),
+      fullName: 'مدير المنصة',
+      email: 'admin@example.com',
+      role: 'ADMIN',
+      organization: null,
+    });
+    expect(store.users[0]?.passwordHash).not.toContain(admin.password);
+  });
+
+  it('refuses an email that is already registered', async () => {
+    seedUser();
+
+    await expect(createAdmin({ ...admin, email: 'owner@example.com' })).rejects.toMatchObject({
+      status: 409,
+      code: 'EMAIL_ALREADY_EXISTS',
+    });
+    expect(store.users).toHaveLength(1);
+    expect(store.users[0]?.role).toBe('MEMBER');
+  });
+});
+
+describe('adminAccountSchema', () => {
+  it('accepts a valid account and lower-cases the email', () => {
+    const result = adminAccountSchema.parse({
+      email: 'Admin@Example.com',
+      fullName: 'مدير المنصة',
+      password: 'AdminPassword123',
+    });
+
+    expect(result.email).toBe('admin@example.com');
+  });
+
+  it('requires a longer password than a regular account', () => {
+    const result = adminAccountSchema.safeParse({
+      email: 'admin@example.com',
+      fullName: 'مدير المنصة',
+      password: 'Password123',
+    });
+
+    expect(result.success).toBe(false);
   });
 });

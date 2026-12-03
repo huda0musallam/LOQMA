@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { sendData } from '../../lib/http.js';
+import { noStore } from '../../middleware/noStore.js';
 import { rateLimit } from '../../middleware/rateLimit.js';
 import { validate } from '../../middleware/validate.js';
 import { authenticate, currentUser } from './auth.middleware.js';
@@ -14,10 +15,7 @@ const loginLimiter = rateLimit({ windowMs: 15 * MINUTE_MS, max: 20 });
 export const authRouter = Router();
 
 // Responses here describe one user's session and must never be stored by a cache.
-authRouter.use((_req, res, next) => {
-  res.setHeader('Cache-Control', 'no-store');
-  next();
-});
+authRouter.use(noStore);
 
 authRouter.post(
   '/register',

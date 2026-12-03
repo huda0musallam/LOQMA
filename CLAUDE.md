@@ -4,7 +4,7 @@ Project-specific instructions for building and maintaining LOQMA. Read this file
 
 ## Current Stage: Project Foundation Only
 
-The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions; models `Organization`, `User`, `Session`). **Not implemented:** organization review, food listings, reservations, reports, impact, audit and admin features, their database models, and their pages.
+The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions; models `Organization`, `User`, `Session`), and organization review by admins (`/api/admin/organizations`, the create-admin script; model `AdminAction`). **Not implemented:** food listings, reservations, reports, impact, audit and admin features, their database models, and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. Sections 7–12 describe approved requirements and decisions for when those features are assigned; they are not a request to build them.
 - Do not add Prisma models or migrations outside an assigned feature.
@@ -430,7 +430,7 @@ frontend/src/
   types/                 shared types
   config/site.ts         app name, description, navigation
   styles/                tokens.css (design tokens), global.css
-prisma/schema.prisma     models (auth so far); prisma.config.ts holds connection URLs (Prisma 7)
+prisma/schema.prisma     models (auth, review); prisma.config.ts holds connection URLs (Prisma 7)
 ```
 
 The backend is organized **by feature**, not by layer, so team members can work on separate features with few merge conflicts. Do not introduce top-level `controllers/` or `services/` folders. Do not add new layers, folders or dependencies without a concrete need, and explain any new dependency.

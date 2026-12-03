@@ -4,7 +4,7 @@
 
 | Piece                           | Purpose                                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma`          | Datasource, generator and models (`Organization`, `User`, `Session` so far)                 |
+| `prisma/schema.prisma`          | Datasource, generator and models (`Organization`, `User`, `Session`, `AdminAction`)         |
 | `prisma.config.ts`              | Prisma 7 config: schema path, migrations path, connection URL for the CLI                   |
 | `backend/src/generated/prisma/` | Generated TypeScript client (git-ignored, recreated by `npm install`)                       |
 | `backend/src/db/prisma.ts`      | The **only** `PrismaClient`, using the `pg` driver adapter; `getPrisma()`, `pingDatabase()` |
@@ -55,8 +55,9 @@ disposable development database. Never run `migrate dev` or `migrate reset` agai
 
 ## Adding models
 
-The schema holds the authentication models (`Organization`, `User`, `Session`). Each further
-feature adds the models it needs, following the same conventions:
+The schema holds the authentication models (`Organization`, `User`, `Session`) and `AdminAction`
+(the audit record of organization review decisions). Each further feature adds the models it
+needs, following the same conventions:
 
 ```prisma
 model Item {

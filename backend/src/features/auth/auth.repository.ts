@@ -56,6 +56,13 @@ export const authRepository = {
       select: userSelect,
     }),
 
+  createAdmin: (admin: {
+    email: string;
+    passwordHash: string;
+    fullName: string;
+  }): Promise<UserRecord> =>
+    getPrisma().user.create({ data: { ...admin, role: 'ADMIN' }, select: userSelect }),
+
   createSession: (session: { tokenHash: string; userId: string; expiresAt: Date }) =>
     getPrisma().session.create({ data: session, select: { id: true } }),
 

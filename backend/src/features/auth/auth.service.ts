@@ -1,7 +1,7 @@
 import { isUniqueViolation } from '../../db/prisma.js';
 import { HttpError } from '../../lib/http.js';
 import { authRepository, type UserRecord } from './auth.repository.js';
-import type { LoginInput, RegisterInput } from './auth.schemas.js';
+import type { AdminAccountInput, LoginInput, RegisterInput } from './auth.schemas.js';
 import {
   generateSessionToken,
   hashSessionToken,
@@ -63,12 +63,22 @@ async function issueSession(userId: string): Promise<IssuedSession> {
   return { token, expiresAt };
 }
 
+/** Runs a user insert; the unique email constraint becomes 409 EMAIL_ALREADY_EXISTS. */
+async function createUser(insert: () => Promise<UserRecord>): Promise<UserRecord> {
+  try {
+    return await insert();
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new HttpError(409, 'EMAIL_ALREADY_EXISTS', 'البريد الإلكتروني مستخدم مسبقاً.');
+    }
+    throw error;
+  }
+}
+
 export async function register(input: RegisterInput): Promise<SignedIn> {
   const passwordHash = await hashPassword(input.password);
-
-  let record: UserRecord;
-  try {
-    record = await authRepository.createMemberWithOrganization({
+  const record = await createUser(() =>
+    authRepository.createMemberWithOrganization({
       email: input.email,
       passwordHash,
       fullName: input.fullName,
@@ -82,15 +92,19 @@ export async function register(input: RegisterInput): Promise<SignedIn> {
         address: input.address,
         buildingDetails: input.buildingDetails,
       },
-    });
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw new HttpError(409, 'EMAIL_ALREADY_EXISTS', 'البريد الإلكتروني مستخدم مسبقاً.');
-    }
-    throw error;
-  }
+    }),
+  );
 
   return { user: toAuthUser(record), session: await issueSession(record.id) };
+}
+
+/** Creates an administrator. Called only by the create-admin script, never by a route. */
+export async function createAdmin(input: AdminAccountInput): Promise<AuthUser> {
+  const passwordHash = await hashPassword(input.password);
+  const record = await createUser(() =>
+    authRepository.createAdmin({ email: input.email, passwordHash, fullName: input.fullName }),
+  );
+  return toAuthUser(record);
 }
 
 // Verified when the email is unknown, so that case takes as long as a wrong password and the

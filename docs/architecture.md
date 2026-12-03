@@ -63,7 +63,8 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
 - Anything else becomes a generic `500 INTERNAL_ERROR`; details are only logged.
 - Codes in use: `VALIDATION_ERROR`, `BAD_REQUEST`, `PAYLOAD_TOO_LARGE`, `NOT_FOUND`,
   `CSRF_REJECTED`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`, and from
-  authentication `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`.
+  authentication `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `FORBIDDEN`,
+  and from organization review `ORGANIZATION_NOT_FOUND`, `INVALID_ORGANIZATION_STATUS`.
 - Built-in Zod messages use the Arabic locale (`z.config(z.locales.ar())` in `app.ts`); give
   important fields explicit Arabic messages. Reusable helpers live in `lib/schemas.ts`
   (`idParamSchema`, `paginationShape`, `toSkipTake`, `requiredText`, `optionalText`).
@@ -138,7 +139,7 @@ Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-
 | `auth.service.ts`    | Registration, sign-in, sign-out, session lookup, the `AuthUser` response shape  |
 | `auth.repository.ts` | The only Prisma queries for users, organizations (on registration) and sessions |
 | `auth.session.ts`    | Session token generation and hashing; the `loqma_session` cookie                |
-| `auth.middleware.ts` | `authenticate` (sets `res.locals.auth`) and `currentUser(res)`                  |
+| `auth.middleware.ts` | `authenticate` (sets `res.locals.auth`), `currentUser(res)`, `requireRole(...)` |
 | `password.ts`        | Password hashing with Node's built-in `crypto.scrypt`                           |
 
 - **Session token:** 256 random bits. Only its SHA-256 is stored (`sessions.token_hash`); the raw
@@ -153,17 +154,42 @@ Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-
   wrong password.
 - **Protecting a route:** add `authenticate` from `features/auth/auth.middleware.ts` and read the
   user with `currentUser(res)`. It lives in the feature (not in `middleware/`) because it needs the
-  session repository and shared middleware never imports from features. Role, organization-status
-  and ownership checks are added with the first feature that needs them; ownership is checked in
-  services.
+  session repository and shared middleware never imports from features. Restrict by role with
+  `requireRole('ADMIN')` (or `'RESTAURANT'`, `'BAKERY'`, `'CHARITY'`) after `authenticate`; a
+  wrong role gives `403 FORBIDDEN`. Organization-status checks are added with the first feature
+  that needs them; ownership is checked in services.
 - **Users and organizations:** a `MEMBER` user belongs to exactly one organization and an `ADMIN`
   to none (database CHECK). The API reports a member's `role` as the organization type.
 - **Tests:** `auth.test.ts` drives the endpoints with Supertest against an in-memory repository;
   `auth.rateLimit.test.ts` covers the limits. The repository itself has no automated test until a
   dedicated test database exists.
-- **Not built yet:** admin accounts (no public registration; they will be created by a script),
-  password reset, and, behind a reverse proxy, the `trust proxy` setting that the per-IP rate
-  limit needs to see the real client address.
+- **Admin accounts:** there is no public admin registration. Create one with
+  `npm run admin:create -w backend`, with `ADMIN_EMAIL`, `ADMIN_FULL_NAME` and `ADMIN_PASSWORD`
+  (at least 12 characters) set in the environment for that run only. It writes to the database in
+  `backend/.env`. On a host without dev dependencies run the built file instead:
+  `node dist/scripts/createAdmin.js`.
+- **Not built yet:** password reset, and, behind a reverse proxy, the `trust proxy` setting that
+  the per-IP rate limit needs to see the real client address.
+
+## Organization review
+
+Implemented in `backend/src/features/organizations/` and mounted at `/api/admin/organizations`
+(admin only; see [API-CONTRACT.md](API-CONTRACT.md)).
+
+- **State machine** (in `organizations.service.ts`): `PENDING` → `APPROVED` or `REJECTED`;
+  `APPROVED` → `SUSPENDED`; `REJECTED` → `APPROVED`; `SUSPENDED` → `APPROVED`. A reason is required
+  to reject or suspend.
+- **Atomic and concurrency-safe:** inside one transaction the status is changed with a conditional
+  update (`WHERE status = <the status that was read>`) and an `AdminAction` row is inserted. If
+  another admin decided first, no row changes and the request gets
+  `409 INVALID_ORGANIZATION_STATUS`.
+- **Audit:** `admin_actions` rows (who, what, when, reason) are only inserted, never changed. They
+  are returned as the organization's `history`.
+- **Tests:** `organizations.test.ts` covers access control, listing, details and every allowed and
+  refused decision against an in-memory repository. The Prisma queries themselves have no
+  automated test until a dedicated test database exists.
+- **Not built yet:** showing the decision reason to the organization itself, and letting an
+  organization edit its details.
 
 ## Splitting work across the team
 

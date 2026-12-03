@@ -1,8 +1,8 @@
 # API contract
 
-Implemented: the health checks and authentication (`/api/auth`). The other business endpoints
-(organizations, listings, reservations, reports, impact, admin) are added here by the team member
-who builds each feature, **before** implementing it.
+Implemented: the health checks, authentication (`/api/auth`) and organization review
+(`/api/admin/organizations`). The other business endpoints (listings, reservations, reports,
+impact) are added here by the team member who builds each feature, **before** implementing it.
 
 Agree on each endpoint here **before** building its frontend and backend, so both sides can work
 in parallel. All responses use the envelope described in [architecture.md](architecture.md).
@@ -105,6 +105,60 @@ type Governorate =
 - Responses under `/api/auth` carry `Cache-Control: no-store`.
 - Enum values (`role`, `status`, `governorate`) are English constants; the frontend shows the
   Arabic labels.
+
+## Organization review (`/api/admin/organizations`)
+
+Admin only. Every route needs a session whose user has `role: "ADMIN"`; otherwise
+`401 UNAUTHENTICATED` (no session) or `403 FORBIDDEN` (signed in, not an admin).
+
+| Method | Path                                  | Request                               | Success                                   | Errors                                                                                  |
+| ------ | ------------------------------------- | ------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| GET    | `/api/admin/organizations`            | query `status?`, `page?`, `pageSize?` | `200 { data: Page<OrganizationSummary> }` | `400 VALIDATION_ERROR`                                                                  |
+| GET    | `/api/admin/organizations/:id`        | none                                  | `200 { data: OrganizationDetail }`        | `400 VALIDATION_ERROR`, `404 ORGANIZATION_NOT_FOUND`                                    |
+| PATCH  | `/api/admin/organizations/:id/status` | body `ReviewDecision`                 | `200 { data: OrganizationDetail }`        | `400 VALIDATION_ERROR`, `404 ORGANIZATION_NOT_FOUND`, `409 INVALID_ORGANIZATION_STATUS` |
+
+```ts
+type OrganizationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+
+type OrganizationSummary = {
+  id: string;
+  name: string;
+  type: 'RESTAURANT' | 'BAKERY' | 'CHARITY';
+  status: OrganizationStatus;
+  phone: string;
+  governorate: Governorate;
+  district: string;
+  createdAt: string; // ISO 8601
+};
+
+type OrganizationDetail = OrganizationSummary & {
+  neighborhood: string | null;
+  address: string;
+  buildingDetails: string | null;
+  users: { id: string; fullName: string; email: string }[];
+  // Review decisions, newest first.
+  history: {
+    id: string;
+    type: 'ORGANIZATION_APPROVED' | 'ORGANIZATION_REJECTED' | 'ORGANIZATION_SUSPENDED';
+    reason: string | null;
+    createdAt: string;
+    admin: { id: string; fullName: string };
+  }[];
+};
+
+type ReviewDecision = {
+  status: 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+  reason?: string | null; // 5 to 500; required for REJECTED and SUSPENDED
+};
+```
+
+- The list is newest first; `status` filters it (for example `?status=PENDING` for the review queue).
+- Allowed decisions: `PENDING` → `APPROVED` or `REJECTED`; `APPROVED` → `SUSPENDED`;
+  `REJECTED` → `APPROVED`; `SUSPENDED` → `APPROVED`. Anything else, or a status that changed since
+  the page was loaded, gives `409 INVALID_ORGANIZATION_STATUS`.
+- Every decision is recorded with the admin, the time and the reason, and appears in `history`.
+- Admin accounts are created with a server-side script (see [architecture.md](architecture.md)),
+  never through the API.
 
 ## Template for new endpoints
 

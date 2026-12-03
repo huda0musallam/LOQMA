@@ -67,3 +67,15 @@ export const loginSchema = z.strictObject({
 });
 
 export type LoginInput = z.output<typeof loginSchema>;
+
+/** Input of the create-admin script. Admin accounts are never created through the API. */
+export const adminAccountSchema = z.strictObject({
+  email: emailSchema,
+  fullName: boundedText('الاسم الكامل', 2, 100, 'الاسم الكامل يجب ألا يقل عن حرفين.'),
+  password: z
+    .string({ error: 'كلمة المرور مطلوبة.' })
+    .min(12, 'كلمة مرور المدير يجب ألا تقل عن 12 حرفاً.')
+    .max(MAX_PASSWORD_LENGTH, `كلمة المرور يجب ألا تتجاوز ${MAX_PASSWORD_LENGTH} حرفاً.`),
+});
+
+export type AdminAccountInput = z.output<typeof adminAccountSchema>;

@@ -23,3 +23,13 @@ export function currentUser(res: Response): authService.AuthUser {
   if (!auth) throw new Error('currentUser() requires the authenticate middleware.');
   return auth.user;
 }
+
+/** Allows only the given roles; responds 403 FORBIDDEN otherwise. Use after `authenticate`. */
+export function requireRole(...roles: authService.AuthUser['role'][]): RequestHandler {
+  return (_req, res, next) => {
+    if (!roles.includes(currentUser(res).role)) {
+      throw new HttpError(403, 'FORBIDDEN', 'ليس لديك صلاحية لتنفيذ هذا الإجراء.');
+    }
+    next();
+  };
+}
