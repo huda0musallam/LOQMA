@@ -3,8 +3,9 @@
 Implemented: the health checks, authentication (`/api/auth`), organization review
 (`/api/admin/organizations`), donations with their photo (`/api/donations`), reservations
 (`/api/reservations`), today's public impact (`/api/impact/today`) and reports (`/api/reports`,
-`/api/admin/reports`). The other business endpoints (dashboards, admin moderation of donations)
-are added here by the team member who builds each feature,
+`/api/admin/reports`) and admin oversight of donations and reservations (`/api/admin/donations`,
+`/api/admin/reservations`). The other business endpoints (dashboards) are added here by the
+team member who builds each feature,
 **before** implementing it.
 
 Agree on each endpoint here **before** building its frontend and backend, so both sides can work
@@ -38,13 +39,13 @@ The session lives in an `HttpOnly` cookie named `loqma_session` (7 days, `SameSi
 in production). The browser stores and sends it; frontend code never reads it and stores no token.
 Send every request with `credentials: 'include'` (the API client already does).
 
-| Method | Path                 | Auth    | Request (body) | Success                                | Errors                                                                               |
-| ------ | -------------------- | ------- | -------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
-| POST   | `/api/auth/register` | none    | `RegisterBody` | `201 { data: AuthUser }` + cookie      | `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_EXISTS`, `429 TOO_MANY_REQUESTS`          |
-| POST   | `/api/auth/login`    | none    | `LoginBody`    | `200 { data: AuthUser }` + cookie      | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `429 TOO_MANY_REQUESTS`           |
-| POST   | `/api/auth/logout`   | none    | none           | `204`, session revoked, cookie cleared | none (succeeds without a session too)                                                |
-| GET    | `/api/auth/me`       | session | none           | `200 { data: AuthUser }`               | `401 UNAUTHENTICATED`                                                                |
-| PUT    | `/api/auth/profile`  | session | `ProfileBody`  | `200 { data: AuthUser }`               | `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `409 PROFILE_LOCKED` |
+| Method | Path                 | Auth    | Request (body) | Success                                | Errors                                                                                                                |
+| ------ | -------------------- | ------- | -------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/auth/register` | none    | `RegisterBody` | `201 { data: AuthUser }` + cookie      | `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_EXISTS`, `429 TOO_MANY_REQUESTS`                                           |
+| POST   | `/api/auth/login`    | none    | `LoginBody`    | `200 { data: AuthUser }` + cookie      | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `429 TOO_MANY_REQUESTS`                                            |
+| POST   | `/api/auth/logout`   | none    | none           | `204`, session revoked, cookie cleared | none (succeeds without a session too)                                                                                 |
+| GET    | `/api/auth/me`       | session | none           | `200 { data: AuthUser }`               | `401 UNAUTHENTICATED`                                                                                                 |
+| PUT    | `/api/auth/profile`  | session | `ProfileBody`  | `200 { data: AuthUser }`               | `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `409 PROFILE_LOCKED`, `409 ESTABLISHMENT_TYPE_LOCKED` |
 
 ```ts
 // Step 1, the registration form: nothing else is asked.
@@ -56,7 +57,7 @@ type RegisterBody = {
   accountType: 'DONOR' | 'CHARITY'; // food donor, or charity
 };
 
-// Step 2, after sign-in: the details that complete the account.
+// Step 2, after sign-in: the details that complete the account. Sent again later to correct them.
 type ProfileBody = {
   // Required for a DONOR account; not accepted for a CHARITY account.
   establishmentType?: 'RESTAURANT' | 'BAKERY';
@@ -120,11 +121,22 @@ type Governorate =
   admin cannot approve it either (`409 PROFILE_INCOMPLETE`). Its own lists (`/my`) are empty.
 - **`PUT /api/auth/profile`** stores the details of `ProfileBody` and sets
   `profileCompleted: true`; for a donor it also sets `role` to the chosen `establishmentType`.
-  The review status is untouched: the organization stays `PENDING` until an admin decides.
-  It can be sent again to correct the details while the organization is still `PENDING`;
-  after a review decision it answers `409 PROFILE_LOCKED`. An admin gets `403 FORBIDDEN`.
-  A donor must send `establishmentType`; a charity must not (`400 VALIDATION_ERROR` on
-  `body.establishmentType` in both cases).
+  It always takes the whole `ProfileBody`. A donor must send `establishmentType`; a charity
+  must not (`400 VALIDATION_ERROR` on `body.establishmentType` in both cases). An admin gets
+  `403 FORBIDDEN`. The organization name is not part of the profile and cannot be changed.
+- **Sending the profile again** corrects the details. What happens depends on the review
+  status of the organization:
+  - `PENDING`: the details are replaced and the status is untouched.
+  - `REJECTED`: the details are replaced and the organization goes back to `PENDING`: it is
+    submitted for review again. A donor may choose the other establishment type.
+  - `APPROVED`: the phone and the address are replaced and the organization stays `APPROVED`.
+    A donor must send the establishment type it already has; another one gives
+    `409 ESTABLISHMENT_TYPE_LOCKED` and nothing is saved.
+  - `SUSPENDED`: `409 PROFILE_LOCKED`, nothing is saved.
+  - If an admin changed the status while the form was being sent, nothing is saved and the
+    answer is `409 PROFILE_LOCKED`: read `GET /api/auth/me` again and retry.
+- **Why an account was rejected or suspended** is read from
+  `GET /api/organizations/my/review` (see "Organization review").
 - Unknown keys in a body are rejected with `400 VALIDATION_ERROR`. Validation `details` use the
   body path, e.g. `{ "path": "body.phone", "message": "…" }`.
 - `phone` accepts `+963…`, `00963…`, `963…` or the local `0…` form, with spaces, dashes or
@@ -170,11 +182,16 @@ type OrganizationDetail = OrganizationSummary & {
   address: string | null; // null until the profile is completed
   buildingDetails: string | null;
   users: { id: string; fullName: string; email: string }[];
-  // Review decisions, newest first.
+  // Admin decisions about the organization and its donations, newest first.
   history: {
     id: string;
-    type: 'ORGANIZATION_APPROVED' | 'ORGANIZATION_REJECTED' | 'ORGANIZATION_SUSPENDED';
+    type:
+      | 'ORGANIZATION_APPROVED'
+      | 'ORGANIZATION_REJECTED'
+      | 'ORGANIZATION_SUSPENDED'
+      | 'DONATION_REMOVED'; // an admin removed one of its donations
     reason: string | null;
+    donationId: string | null; // set for DONATION_REMOVED only
     createdAt: string;
     admin: { id: string; fullName: string };
   }[];
@@ -193,8 +210,39 @@ type ReviewDecision = {
 - An organization whose profile is not completed cannot be approved: `409 PROFILE_INCOMPLETE`.
   It can still be rejected.
 - Every decision is recorded with the admin, the time and the reason, and appears in `history`.
+- The reason of the last decision is shown to the organization itself (see below): write it
+  for them.
+- A rejected organization that sends its profile again (`PUT /api/auth/profile`) returns to
+  `PENDING` and to the review queue; its `history` keeps the rejection.
 - Admin accounts are created with a server-side script (see [architecture.md](architecture.md)),
   never through the API.
+
+### The organization reads its own review
+
+| Method | Path                           | Auth                          | Success                            | Errors                                                     |
+| ------ | ------------------------------ | ----------------------------- | ---------------------------------- | ---------------------------------------------------------- |
+| GET    | `/api/organizations/my/review` | session (organization member) | `200 { data: OrganizationReview }` | `401 UNAUTHENTICATED`, `403 FORBIDDEN` (an admin has none) |
+
+```ts
+type OrganizationReview = {
+  status: OrganizationStatus; // the same as AuthUser.organization.status
+  // The last review decision of an admin; null while nobody has decided yet.
+  lastDecision: {
+    status: 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+    reason: string | null; // always set for REJECTED and SUSPENDED
+    decidedAt: string; // ISO 8601
+  } | null;
+};
+```
+
+- For the screen that tells a rejected or suspended account why, and what to do next: a
+  rejected account corrects its profile (`PUT /api/auth/profile`); a suspended one cannot.
+- After a rejected account sent its profile again, `status` is `PENDING` and `lastDecision`
+  still shows the rejection it answered, until an admin decides again.
+- The admin who decided is not included, and neither are removals of single donations (the
+  donor reads those on the donation itself, `DonationDetail.removal`).
+- Allowed for every organization member, whatever the status and also before the profile is
+  completed. The response carries `Cache-Control: no-store`.
 
 ## Donations (`/api/donations`)
 
@@ -255,6 +303,9 @@ type DonationDetail = Donation & {
   allergens: string | null; // null means the donor did not state them: unknown, NOT "none"
   preparedAt: string | null; // null means unknown
   storageConditions: string | null; // null means unknown
+  // Set when an admin removed the donation (status CANCELLED), and only for its owner and for
+  // admins. Null for everyone else, and when the donor cancelled it itself.
+  removal: { reason: string; removedAt: string } | null;
   updatedAt: string;
 };
 
@@ -297,6 +348,9 @@ type UpdateDonation = Partial<CreateDonation>;
   (`409 QUANTITY_BELOW_RESERVED`); `availableQuantity` follows it.
 - **Cancelling** moves an `AVAILABLE` or `RESERVED` donation to `CANCELLED`. It cannot be undone.
   Its reservations that were not handed over yet are cancelled with it.
+- **Removed by an admin:** a donation can also become `CANCELLED` because an admin removed it
+  (see "Admin oversight"). Its owner then finds the reason in `removal`; show it in the
+  donor's own donation page. Other visitors see a cancelled donation and `removal: null`.
 - **Expiry:** when `pickupDeadline` passes, an `AVAILABLE` or `RESERVED` donation is closed and
   can no longer be edited or cancelled: it becomes `COMPLETED` if some of it was handed over to
   a charity, otherwise `EXPIRED`. See "Reservations".
@@ -553,6 +607,49 @@ type ReportDecision = {
   `PATCH /api/admin/organizations/:id/status`.
 - LOQMA does not inspect food. A report records what an organization states; show the
   responsibility notice next to the report form.
+
+## Admin oversight (`/api/admin/donations`, `/api/admin/reservations`)
+
+Admin only: `401 UNAUTHENTICATED` without a session, `403 FORBIDDEN` for any other role. An
+admin reads one donation or one reservation through the normal routes
+(`GET /api/donations/:id`, `GET /api/reservations/:id`), which show everything to admins.
+
+| Method | Path                              | Request                                                                 | Success                             | Errors                                                                          |
+| ------ | --------------------------------- | ----------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
+| GET    | `/api/admin/donations`            | query `status?`, `organizationId?`, `search?`, `page?`, `pageSize?`     | `200 { data: Page<AdminDonation> }` | `400 VALIDATION_ERROR`                                                          |
+| PATCH  | `/api/admin/donations/:id/remove` | body `RemoveDonation`                                                   | `200 { data: DonationDetail }`      | `400 VALIDATION_ERROR`, `404 DONATION_NOT_FOUND`, `409 INVALID_DONATION_STATUS` |
+| GET    | `/api/admin/reservations`         | query `status?`, `donationId?`, `organizationId?`, `page?`, `pageSize?` | `200 { data: Page<Reservation> }`   | `400 VALIDATION_ERROR`                                                          |
+
+```ts
+// A Donation whose `restaurant` also carries the review status of the organization.
+type AdminDonation = Omit<Donation, 'restaurant'> & {
+  restaurant: Donation['restaurant'] & { status: OrganizationStatus };
+};
+
+type RemoveDonation = {
+  reason: string; // 5 to 500, required: it is recorded and shown to the donor
+};
+```
+
+- **Donations list:** every donation, of every organization (approved or not) and in every
+  status, newest first. `organizationId` narrows it to one donor, `status` to one status,
+  `search` to a part of the title or description.
+- **Removing a donation** is the admin's way to stop a donation that breaks the rules (for
+  example after a report). It works like the donor's own cancellation: an `AVAILABLE` or
+  `RESERVED` donation becomes `CANCELLED`, its reservations that were not handed over become
+  `CANCELLED` and their quantity is released, and reservations already handed over are kept so
+  the charity can still confirm its receipt. A donation that is already closed gives
+  `409 INVALID_DONATION_STATUS`. It cannot be undone.
+- **The removal is recorded** with the admin, the time and the reason. The donor and admins see
+  it as `removal` in `DonationDetail`; it also appears in the history of the organization
+  (`GET /api/admin/organizations/:id`) as a `DONATION_REMOVED` entry with its `donationId`.
+- **Removing does not suspend the organization.** Use
+  `PATCH /api/admin/organizations/:id/status` for that.
+- **Reservations list:** every reservation, newest first, in the same shape the parties see.
+  `organizationId` returns the reservations an organization is a party of, as the charity that
+  reserved or as the donor; `donationId` the reservations of one donation.
+- Admins only read reservations. A reservation changes through its parties, or when its
+  donation is cancelled, removed or expires.
 
 ## Template for new endpoints
 

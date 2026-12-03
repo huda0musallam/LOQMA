@@ -92,10 +92,14 @@ export const reservationsRepository = {
       },
     }),
 
-  /** Reservations made by a charity, or made on a donor's listings; newest first. */
+  /**
+   * Reservations made by a charity, made on a donor's listings, or (for admins) with an
+   * organization on either side; newest first. Without a filter: every reservation.
+   */
   list: async (filters: {
     charityOrganizationId?: string | undefined;
     donorOrganizationId?: string | undefined;
+    partyOrganizationId?: string | undefined;
     status?: ReservationStatus | undefined;
     listingId?: string | undefined;
     skip: number;
@@ -105,6 +109,14 @@ export const reservationsRepository = {
       ...(filters.charityOrganizationId ? { organizationId: filters.charityOrganizationId } : {}),
       ...(filters.donorOrganizationId
         ? { listing: { organizationId: filters.donorOrganizationId } }
+        : {}),
+      ...(filters.partyOrganizationId
+        ? {
+            OR: [
+              { organizationId: filters.partyOrganizationId },
+              { listing: { organizationId: filters.partyOrganizationId } },
+            ],
+          }
         : {}),
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.listingId ? { listingId: filters.listingId } : {}),

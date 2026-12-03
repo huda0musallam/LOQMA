@@ -41,6 +41,13 @@ const detailSelect = {
   organization: { select: { ...donorSelect, status: true } },
 } satisfies Prisma.FoodListingSelect;
 
+// Admins also see listings of organizations that are not approved, so their list carries the
+// organization's review status.
+const adminSummarySelect = {
+  ...summarySelect,
+  organization: { select: { ...donorSelect, status: true } },
+} satisfies Prisma.FoodListingSelect;
+
 const lockedSelect = {
   id: true,
   organizationId: true,
@@ -56,6 +63,9 @@ const lockedSelect = {
 
 export type ListingSummaryRecord = Prisma.FoodListingGetPayload<{ select: typeof summarySelect }>;
 export type ListingDetailRecord = Prisma.FoodListingGetPayload<{ select: typeof detailSelect }>;
+export type AdminListingRecord = Prisma.FoodListingGetPayload<{
+  select: typeof adminSummarySelect;
+}>;
 
 /** What a donor states when publishing, plus the starting available quantity. */
 export type NewListing = Pick<
@@ -79,6 +89,17 @@ export type NewListing = Pick<
 export type ListingChanges = Partial<NewListing> & { status?: ListingStatus };
 
 const OPEN_STATUSES: ListingStatus[] = ['AVAILABLE', 'RESERVED'];
+
+/** Listings whose title or description contains the text; no condition without a text. */
+function matchingText(search: string | undefined): Prisma.FoodListingWhereInput {
+  if (!search) return {};
+  return {
+    OR: [
+      { title: { contains: search, mode: 'insensitive' } },
+      { description: { contains: search, mode: 'insensitive' } },
+    ],
+  };
+}
 
 async function page(
   where: Prisma.FoodListingWhereInput,
@@ -136,14 +157,7 @@ export const listingsRepository = {
       ...(filters.minQuantity === undefined
         ? {}
         : { availableQuantity: { gte: filters.minQuantity } }),
-      ...(filters.search
-        ? {
-            OR: [
-              { title: { contains: filters.search, mode: 'insensitive' } },
-              { description: { contains: filters.search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
+      ...matchingText(filters.search),
     };
     return page(where, [{ pickupDeadline: 'asc' }, { id: 'asc' }], filters.skip, filters.take);
   },
@@ -165,6 +179,32 @@ export const listingsRepository = {
       filters.take,
     ),
 
+  /** Every listing, of every organization and in every status, newest first. Admin only. */
+  listForAdmin: async (filters: {
+    status?: ListingStatus | undefined;
+    organizationId?: string | undefined;
+    search?: string | undefined;
+    skip: number;
+    take: number;
+  }) => {
+    const where: Prisma.FoodListingWhereInput = {
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.organizationId ? { organizationId: filters.organizationId } : {}),
+      ...matchingText(filters.search),
+    };
+    const [items, total] = await Promise.all([
+      getPrisma().foodListing.findMany({
+        where,
+        select: adminSummarySelect,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: filters.skip,
+        take: filters.take,
+      }),
+      getPrisma().foodListing.count({ where }),
+    ]);
+    return { items, total };
+  },
+
   findDetail: (id: string) =>
     getPrisma().foodListing.findUnique({ where: { id }, select: detailSelect }),
 
@@ -185,4 +225,25 @@ export const listingsRepository = {
   update: async (tx: Tx, id: string, changes: ListingChanges): Promise<void> => {
     await tx.foodListing.update({ where: { id }, data: changes, select: { id: true } });
   },
+
+  /**
+   * The audit record of an admin's removal, in the same table as the decisions about
+   * organizations (admin_actions), so it also appears in the history of the donor.
+   */
+  recordRemoval: async (
+    tx: Tx,
+    removal: { adminId: string; organizationId: string; listingId: string; reason: string },
+  ): Promise<void> => {
+    await tx.adminAction.create({
+      data: { ...removal, type: 'DONATION_REMOVED' },
+      select: { id: true },
+    });
+  },
+
+  /** Why and when an admin removed the listing; null when no admin did. */
+  findRemoval: (listingId: string) =>
+    getPrisma().adminAction.findFirst({
+      where: { listingId, type: 'DONATION_REMOVED' },
+      select: { reason: true, createdAt: true },
+    }),
 };
