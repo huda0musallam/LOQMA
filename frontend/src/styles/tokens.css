@@ -1,42 +1,91 @@
-/*
- * LOQMA design tokens (DESIGN.md §3): the single place for the visual identity.
- * Tailwind utilities read these through the @theme mapping in global.css
- * (bg-background, text-foreground, bg-primary, border-border, text-brand-olive, …).
- * Light mode only. Names follow the shadcn/ui convention so its components fit directly.
- */
 :root {
   color-scheme: light;
 
-  /* Brand palette */
-  --brand-slate: #3d4b58;
-  --brand-olive: #8ea05d;
-  --brand-sun: #fed566;
-  --brand-cream: #f7efdb;
-  --brand-teal: #518e9b;
+  /* The six approved brand colors are the only UI hues. */
+  --brand-ivory: #f8f8ed;
+  --brand-olive: #b8bb61;
+  --brand-ochre: #af712d;
+  --brand-gold: #eba92e;
+  --brand-charcoal: #31302c;
+  --brand-sand: #f3cca2;
 
-  /* Accessible functional colors */
-  --olive-dark: #4b6034;
-  --teal-dark: #315f69;
-  --warning: #78540e;
+  --background: var(--brand-ivory);
+  --foreground: var(--brand-charcoal);
+  --card: var(--brand-ivory);
+  --card-foreground: var(--brand-charcoal);
+  --muted-foreground: rgb(49 48 44 / 74%);
+  --border: rgb(49 48 44 / 20%);
+  --input: var(--brand-charcoal);
+  --primary: var(--brand-charcoal);
+  --primary-foreground: var(--brand-ivory);
+  --secondary: var(--brand-olive);
+  --secondary-foreground: var(--brand-charcoal);
+  --ring: var(--brand-charcoal);
+  --destructive: var(--brand-charcoal);
+  --warning: var(--brand-sand);
 
-  /* Semantic roles */
-  --background: #f7efdb;
-  --foreground: #3d4b58;
-  --card: #fffcf5;
-  --card-foreground: #3d4b58;
-  --muted-foreground: #59636b;
-  --border: #d8d1bf;
-  --input: #858779;
-  --primary: #3d4b58;
-  --primary-foreground: #fffcf5;
-  --secondary: #fed566;
-  --secondary-foreground: #3d4b58;
-  --ring: #315f69;
-  --destructive: #a13d35;
-  --radius: 10px;
+  /* Compatibility aliases for the existing FE2 CSS modules. */
+  --color-bg: var(--background);
+  --color-surface: var(--card);
+  --color-text: var(--foreground);
+  --color-text-muted: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--brand-charcoal);
+  --color-on-primary: var(--primary-foreground);
+  --color-success: var(--brand-charcoal);
+  --color-danger: var(--brand-charcoal);
+  --color-warning: var(--brand-charcoal);
+  --color-focus: var(--ring);
+  --color-olive-dark: var(--brand-charcoal);
+  --color-teal-dark: var(--brand-charcoal);
+  --status-success-bg: var(--brand-ivory);
+  --status-info-bg: var(--brand-ivory);
+  --status-danger-bg: var(--brand-ivory);
+  --status-warning-bg: var(--brand-ivory);
+  --status-neutral-bg: var(--brand-ivory);
+  /* FE1 compatibility names resolve to the approved palette only. */
+  --brand-slate: var(--brand-charcoal);
+  --brand-sun: var(--brand-gold);
+  --brand-teal: var(--brand-olive);
+  --brand-olive-soft: rgb(184 187 97 / 24%);
+  --brand-sun-soft: rgb(235 169 46 / 22%);
 
-  /* IBM Plex Sans Arabic is loaded with next/font in app/layout.tsx (--font-ibm-plex-arabic). */
-  --font-arabic: var(--font-ibm-plex-arabic), 'Segoe UI', Tahoma, sans-serif;
+  --font-display: 'OmnesArabic', var(--font-ibm-plex-arabic), 'IBM Plex Sans Arabic', sans-serif;
+  --font-body: var(--font-ibm-plex-arabic), 'IBM Plex Sans Arabic', sans-serif;
+  --font-arabic: var(--font-body);
+  --font-sans: var(--font-body);
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: clamp(1.625rem, 1.3rem + 1.2vw, 2.25rem);
+  --font-size-2xl: clamp(2rem, 1.4rem + 2vw, 3rem);
+  --line-height-tight: 1.35;
+  --line-height-body: 1.8;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --content-max-width: 75rem;
+  --page-gutter: clamp(1rem, 4vw, 2.5rem);
+  --duration-fast: 150ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-impact-reveal: 500ms;
+  --dur-impact-light: 700ms;
+  --dur-impact-copy: 400ms;
+  --delay-impact-architecture: 300ms;
+  --delay-impact-light: 900ms;
+  --delay-impact-copy: 1800ms;
   --header-height: 72px;
 }
 

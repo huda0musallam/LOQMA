@@ -23,6 +23,8 @@ export class ApiError extends Error {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  rawBody?: BodyInit;
+  contentType?: string;
   signal?: AbortSignal;
 }
 
@@ -40,6 +42,17 @@ function getApiBaseUrl(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * URL for an API asset such as a donation's `imageUrl`. The browser always loads it (`<img>`), so
+ * it stays a same-origin `/api/...` path and goes through the proxy, whether the component renders
+ * on the server or in the browser. Never the API origin: that would bypass the proxy, differ
+ * between server and client renders, and break when `API_ORIGIN` is missing.
+ */
+export function apiAssetUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  return path.startsWith('/') ? path : `/${path}`;
 }
 
 async function readJson(response: Response): Promise<unknown> {
@@ -60,7 +73,7 @@ async function readJson(response: Response): Promise<unknown> {
 export async function apiRequest<S extends z.ZodType>(
   path: string,
   schema: S,
-  { method = 'GET', body, signal }: RequestOptions = {},
+  { method = 'GET', body, rawBody, contentType, signal }: RequestOptions = {},
 ): Promise<z.output<S>> {
   const baseUrl = getApiBaseUrl();
   if (baseUrl === undefined) {
@@ -81,9 +94,13 @@ export async function apiRequest<S extends z.ZodType>(
       credentials: 'include',
       headers: {
         Accept: 'application/json',
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(rawBody !== undefined
+          ? { 'Content-Type': contentType ?? 'application/octet-stream' }
+          : body === undefined
+            ? {}
+            : { 'Content-Type': 'application/json' }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: rawBody !== undefined ? rawBody : body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {
     if (signal?.aborted) throw error;

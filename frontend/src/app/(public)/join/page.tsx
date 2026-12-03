@@ -1,0 +1,5 @@
+import Link from 'next/link';
+import Image from 'next/image';
+import styles from './join.module.css';
+
+export default function JoinPage(){return <section className={styles.page}><header className={styles.hero}><div><p className={styles.kicker}>خطوة تحفظ النعمة</p><h1>لكل جهةٍ<br/>دورٌ في الحكاية.</h1><p>تبدأ لقمة بمشاركة فائض الطعام، وتصل به إلى جمعية قريبة تستطيع استلامه.</p></div><Image src="/assets/illustrations/food-box-doorway.png" alt="صندوق طعام موضوع أمام باب بيت" width={1368} height={912} priority/></header><div className={styles.choices}><article><span>١</span><h2>متبرع بالطعام</h2><p>أنشئ حساب جهة، وأكمل بياناتها بعد الدخول. يصبح نشر التبرع متاحاً وفق اعتماد الخادم.</p><Link href="/register">ابدأ كمتبرع بالطعام</Link></article><article><span>٢</span><h2>جمعية</h2><p>استعرض الطعام المتاح، وأكمل ملف الجمعية قبل طلب الاعتماد والحجز.</p><Link href="/register">ابدأ كجمعية</Link></article></div><p className={styles.volunteer}>تريد المساعدة بوقتك؟ <Link href="/volunteer">تعرّف على التطوع</Link></p></section>;}

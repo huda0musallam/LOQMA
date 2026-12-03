@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { apiRequest } from './client';
+import { apiAssetUrl, apiRequest } from './client';
 
 const schema = z.object({ status: z.literal('ok') });
 
@@ -34,6 +34,13 @@ describe('apiRequest', () => {
       'http://api.test/api/health',
       expect.objectContaining({ credentials: 'include' }),
     );
+  });
+
+  it('accepts the API logout 204 response without a JSON body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(
+      apiRequest('/api/auth/logout', z.undefined(), { method: 'POST' }),
+    ).resolves.toBeUndefined();
   });
 
   it('in the browser, calls the same-origin /api path (the Next.js proxy)', async () => {
@@ -97,5 +104,45 @@ describe('apiRequest', () => {
       code: 'CONFIG_ERROR',
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends a raw body (photo upload) with its content type instead of JSON', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: { status: 'ok' } }));
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff]);
+
+    await apiRequest('/api/donations/d1/image', schema, {
+      method: 'PUT',
+      rawBody: bytes,
+      contentType: 'image/jpeg',
+    });
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.body).toBe(bytes);
+    expect(init?.headers).toMatchObject({ 'Content-Type': 'image/jpeg' });
+  });
+});
+
+describe('apiAssetUrl', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps asset URLs on the same origin on the server, never the API origin', () => {
+    vi.stubEnv('API_ORIGIN', 'https://api.example');
+    expect(apiAssetUrl('/api/donations/d1/image?v=1')).toBe('/api/donations/d1/image?v=1');
+    expect(apiAssetUrl('api/donations/d1/image')).toBe('/api/donations/d1/image');
+  });
+
+  it('gives the same URL in the browser and without API_ORIGIN (no hydration mismatch)', () => {
+    vi.stubEnv('API_ORIGIN', '');
+    const serverUrl = apiAssetUrl('/api/donations/d1/image');
+    vi.stubGlobal('window', {});
+    expect(apiAssetUrl('/api/donations/d1/image')).toBe(serverUrl);
+    expect(serverUrl).toBe('/api/donations/d1/image');
+  });
+
+  it('leaves absolute URLs unchanged', () => {
+    expect(apiAssetUrl('https://cdn.example/a.jpg')).toBe('https://cdn.example/a.jpg');
   });
 });

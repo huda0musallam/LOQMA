@@ -1,0 +1,67 @@
+.impactWrap {
+  min-width: 0;
+  padding-block: 12px;
+}
+
+.date {
+  margin-top: 8px;
+  color: var(--brand-charcoal);
+  font-size: 13px;
+  text-align: center;
+}
+
+.retry,
+.dataError button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--brand-charcoal);
+  border-radius: 8px;
+  background: var(--brand-ivory);
+  color: var(--brand-charcoal);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.donations {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+
+.foodGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.allFood {
+  justify-self: start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--brand-charcoal);
+  font-weight: 600;
+  text-underline-offset: 5px;
+}
+
+.empty,
+.dataError {
+  padding-block: 20px;
+  border-block: 1px solid var(--brand-charcoal);
+}
+
+.dataError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+@media (max-width: 1023px) {
+  .foodGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 639px) {
+  .foodGrid { grid-template-columns: 1fr; }
+  .dataError { align-items: start; flex-direction: column; }
+}

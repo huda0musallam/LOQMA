@@ -1,0 +1,214 @@
+.impact {
+  --impact-architecture-delay: var(--delay-impact-architecture);
+  --impact-light-delay: var(--delay-impact-light);
+  --impact-copy-delay: var(--delay-impact-copy);
+  display: grid;
+  width: min(100%, 90rem);
+  justify-items: center;
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+  text-align: center;
+}
+
+.count {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  color: var(--brand-charcoal);
+  line-height: 1.25;
+}
+
+.countValue {
+  min-height: 1.1em;
+  font-size: clamp(3.25rem, 9vw, 6rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 1;
+}
+
+.countLabel {
+  font-size: clamp(0.9rem, 1.4vw, 1.1rem);
+  color: var(--color-text-muted);
+}
+
+.disclaimer {
+  max-width: 48rem;
+  color: var(--brand-charcoal);
+  font-size: 0.8125rem;
+}
+
+.scene {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 2.55 / 1;
+  overflow: hidden;
+  background: var(--brand-ivory);
+}
+
+.landscape {
+  z-index: -1;
+  object-fit: cover;
+  object-position: center 63%;
+  opacity: 1;
+}
+
+.impact[data-entered='true'] .landscape {
+  animation: landscape-reveal 400ms var(--ease-out) both;
+}
+
+.architecture {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -4%;
+  display: grid;
+  width: min(82%, 64rem);
+  height: 100%;
+  margin-inline: auto;
+  align-items: end;
+  justify-items: center;
+  opacity: 1;
+  transform: none;
+}
+
+.impact[data-entered='true'] .architecture {
+  animation: architecture-entry var(--dur-impact-reveal) var(--ease-out)
+    var(--impact-architecture-delay) both;
+}
+
+.architectureBase,
+.architectureLit {
+  grid-area: 1 / 1;
+  width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.architecture[data-kind='house'],
+.architecture[data-kind='building'] {
+  width: min(57%, 34rem);
+}
+
+.architecture[data-kind='building'] {
+  mix-blend-mode: screen;
+}
+
+.architecture[data-kind='building'] .architectureBase {
+  mix-blend-mode: screen;
+}
+
+.architecture[data-kind='house'] .architectureBase {
+  filter: drop-shadow(0 0 0.5rem rgb(235 169 46 / 16%));
+}
+
+.sentence {
+  max-width: 42rem;
+  min-height: 1.8em;
+  color: var(--brand-charcoal);
+  font-size: clamp(1.15rem, 2.3vw, 1.75rem);
+  line-height: 1.7;
+  opacity: 1;
+  transform: none;
+}
+
+.impact[data-entered='true'] .sentence {
+  animation: sentence-entry var(--dur-impact-copy) var(--ease-out) var(--impact-copy-delay) both;
+}
+
+@keyframes landscape-reveal {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes architecture-entry {
+  from {
+    opacity: 0.45;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sentence-entry {
+  from {
+    opacity: 0.5;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.compact {
+  width: min(100%, 42rem);
+  gap: 1rem;
+  padding: 0;
+}
+
+.compact .countValue {
+  font-size: clamp(2.5rem, 6vw, 4rem);
+}
+
+.compact .scene {
+  aspect-ratio: 2.3 / 1;
+  border-radius: 48% 48% 0 0;
+}
+
+.compact .architecture {
+  width: min(78%, 28rem);
+}
+
+.compact .architecture[data-kind='house'],
+.compact .architecture[data-kind='building'] {
+  width: min(55%, 18rem);
+}
+
+.compact .sentence {
+  font-size: 1rem;
+}
+
+@media (max-width: 640px) {
+  .scene {
+    width: calc(100% + 2 * var(--page-gutter));
+    aspect-ratio: 1.45 / 1;
+  }
+
+  .landscape {
+    object-position: center bottom;
+  }
+
+  .architecture {
+    width: 94%;
+    bottom: -2%;
+  }
+
+  .architecture[data-kind='house'],
+  .architecture[data-kind='building'] {
+    width: min(74%, 24rem);
+  }
+
+  .compact .scene {
+    width: 100%;
+    aspect-ratio: 1.7 / 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countValue,
+  .landscape,
+  .architecture,
+  .sentence {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+}

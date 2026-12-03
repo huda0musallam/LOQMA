@@ -1,0 +1,2 @@
+export const governorates:[string,string][]=[['DAMASCUS','دمشق'],['RIF_DIMASHQ','ريف دمشق'],['ALEPPO','حلب'],['HOMS','حمص'],['HAMA','حماة'],['LATAKIA','اللاذقية'],['TARTUS','طرطوس'],['IDLIB','إدلب'],['RAQQA','الرقة'],['DEIR_EZ_ZOR','دير الزور'],['HASAKAH','الحسكة'],['DARAA','درعا'],['SUWAYDA','السويداء'],['QUNEITRA','القنيطرة']];
+export const governorateLabels:Record<string,string>=Object.fromEntries(governorates);
