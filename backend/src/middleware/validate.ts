@@ -2,17 +2,12 @@ import type { RequestHandler } from 'express';
 import type { ParamsDictionary } from 'express-serve-static-core';
 import type { ParsedQs } from 'qs';
 import type { z } from 'zod';
-import { HttpError } from '../lib/http.js';
+import { validationError, type ValidationIssue } from '../lib/http.js';
 
 interface RequestSchemas<P, Q, B> {
   params?: P;
   query?: Q;
   body?: B;
-}
-
-interface ValidationIssue {
-  path: string;
-  message: string;
 }
 
 /**
@@ -53,14 +48,7 @@ export function validate<
     }
 
     if (issues.length > 0) {
-      next(
-        new HttpError(
-          400,
-          'VALIDATION_ERROR',
-          'البيانات المدخلة غير صحيحة. راجع الحقول المحددة.',
-          issues,
-        ),
-      );
+      next(validationError(issues));
       return;
     }
 

@@ -17,6 +17,21 @@ export const authenticate: RequestHandler = async (req, res, next) => {
   next();
 };
 
+/**
+ * For public routes that show more to some signed-in users: sets `res.locals.auth` when the
+ * request carries a valid session and lets every other request through as a guest.
+ */
+export const optionalAuthenticate: RequestHandler = async (req, res, next) => {
+  const auth = await authService.resolveSession(readSessionToken(req));
+  if (auth) res.locals.auth = auth;
+  next();
+};
+
+/** The signed-in user or null, for handlers that run after `optionalAuthenticate`. */
+export function optionalUser(res: Response): authService.AuthUser | null {
+  return res.locals.auth?.user ?? null;
+}
+
 /** The authenticated user, for handlers that run after `authenticate`. */
 export function currentUser(res: Response): authService.AuthUser {
   const { auth } = res.locals;
@@ -33,3 +48,19 @@ export function requireRole(...roles: authService.AuthUser['role'][]): RequestHa
     next();
   };
 }
+
+/**
+ * Allows only members of an organization that an admin approved; responds
+ * 403 ORGANIZATION_NOT_APPROVED otherwise. Use after `authenticate` and `requireRole` on
+ * routes for organization members.
+ */
+export const requireApprovedOrganization: RequestHandler = (_req, res, next) => {
+  if (currentUser(res).organization?.status !== 'APPROVED') {
+    throw new HttpError(
+      403,
+      'ORGANIZATION_NOT_APPROVED',
+      'لا يمكن تنفيذ هذا الإجراء قبل اعتماد حساب المنظمة.',
+    );
+  }
+  next();
+};

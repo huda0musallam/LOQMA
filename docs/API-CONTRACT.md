@@ -1,8 +1,9 @@
 # API contract
 
-Implemented: the health checks, authentication (`/api/auth`) and organization review
-(`/api/admin/organizations`). The other business endpoints (listings, reservations, reports,
-impact) are added here by the team member who builds each feature, **before** implementing it.
+Implemented: the health checks, authentication (`/api/auth`), organization review
+(`/api/admin/organizations`) and donations (`/api/donations`, without photos yet). The other
+business endpoints (food photos, reservations, reports, impact) are added here by the team member
+who builds each feature, **before** implementing it.
 
 Agree on each endpoint here **before** building its frontend and backend, so both sides can work
 in parallel. All responses use the envelope described in [architecture.md](architecture.md).
@@ -159,6 +160,109 @@ type ReviewDecision = {
 - Every decision is recorded with the admin, the time and the reason, and appears in `history`.
 - Admin accounts are created with a server-side script (see [architecture.md](architecture.md)),
   never through the API.
+
+## Donations (`/api/donations`)
+
+A donation is a surplus-food listing published by a restaurant or bakery (`FoodListing` in the
+code and database). Browsing is public; publishing and managing need a donor session.
+
+| Method | Path                        | Auth                              | Request                               | Success                        | Errors                                                                                                                                                                  |
+| ------ | --------------------------- | --------------------------------- | ------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/donations`            | none                              | query `DonationSearch`                | `200 { data: Page<Donation> }` | `400 VALIDATION_ERROR`                                                                                                                                                  |
+| GET    | `/api/donations/my`         | `RESTAURANT` or `BAKERY`          | query `status?`, `page?`, `pageSize?` | `200 { data: Page<Donation> }` | `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`                                                                                                          |
+| GET    | `/api/donations/:id`        | none (session optional)           | none                                  | `200 { data: DonationDetail }` | `400 VALIDATION_ERROR`, `404 DONATION_NOT_FOUND`                                                                                                                        |
+| POST   | `/api/donations`            | approved `RESTAURANT` or `BAKERY` | body `CreateDonation`                 | `201 { data: DonationDetail }` | `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `403 ORGANIZATION_NOT_APPROVED`                                                                         |
+| PATCH  | `/api/donations/:id`        | approved owner                    | body `UpdateDonation`                 | `200 { data: DonationDetail }` | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `403 ORGANIZATION_NOT_APPROVED`, `404 DONATION_NOT_FOUND`, `409 INVALID_DONATION_STATUS`, `409 QUANTITY_BELOW_RESERVED` |
+| PATCH  | `/api/donations/:id/cancel` | owner                             | none                                  | `200 { data: DonationDetail }` | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 DONATION_NOT_FOUND`, `409 INVALID_DONATION_STATUS`                                                                 |
+
+```ts
+type FoodCategory = 'PREPARED_MEALS' | 'BREAD' | 'PASTRIES' | 'DESSERTS' | 'OTHER';
+type QuantityUnit = 'MEAL' | 'PIECE' | 'KILOGRAM' | 'BUNDLE' | 'BOX';
+type DonationStatus = 'AVAILABLE' | 'RESERVED' | 'COMPLETED' | 'EXPIRED' | 'CANCELLED';
+
+type DonationSearch = {
+  page?: number;
+  pageSize?: number;
+  search?: string; // part of the title or description, max 100
+  category?: FoodCategory;
+  governorate?: Governorate;
+  district?: string; // part of the donor's district, max 80
+  minQuantity?: number; // availableQuantity is at least this
+  status?: DonationStatus; // default AVAILABLE
+};
+
+type Donation = {
+  id: string;
+  title: string;
+  description: string | null;
+  category: FoodCategory;
+  status: DonationStatus;
+  totalQuantity: number;
+  availableQuantity: number; // can still be reserved
+  reservedQuantity: number; // totalQuantity - availableQuantity
+  quantityUnit: QuantityUnit; // what the quantities count
+  servings: number; // people the whole donation can serve, as estimated by the donor
+  pickupStartAt: string | null; // ISO 8601; null means "from now"
+  pickupDeadline: string;
+  imageUrl: string | null; // always null until image upload is built
+  restaurant: {
+    id: string;
+    name: string;
+    type: 'RESTAURANT' | 'BAKERY';
+    governorate: Governorate;
+    district: string;
+  };
+  createdAt: string;
+};
+
+type DonationDetail = Donation & {
+  ingredients: string;
+  allergens: string | null; // null means the donor did not state them: unknown, NOT "none"
+  preparedAt: string | null; // null means unknown
+  storageConditions: string | null; // null means unknown
+  updatedAt: string;
+};
+
+type CreateDonation = {
+  title: string; // 1 to 120
+  description?: string | null; // max 1000
+  category: FoodCategory;
+  totalQuantity: number; // integer, 1 to 10000
+  quantityUnit: QuantityUnit;
+  servings: number; // integer, 1 to 100000
+  ingredients: string; // 1 to 1000
+  allergens?: string | null; // max 500
+  preparedAt?: string | null; // ISO 8601 with offset, not in the future
+  storageConditions?: string | null; // max 500
+  pickupStartAt?: string | null; // ISO 8601 with offset, before pickupDeadline
+  pickupDeadline: string; // ISO 8601 with offset, in the future, at most 7 days ahead
+};
+
+// Any subset of CreateDonation, at least one field. A missing field is left unchanged; `null`
+// clears an optional field.
+type UpdateDonation = Partial<CreateDonation>;
+```
+
+- **Public list:** only donations of `APPROVED` organizations, soonest `pickupDeadline` first.
+  A donation that still has quantity to reserve is `AVAILABLE`; `RESERVED` means fully reserved.
+- **Public detail** works without a session. A donation whose organization is not `APPROVED`
+  answers `404 DONATION_NOT_FOUND`, except to its owner and to admins (send the cookie as usual).
+- **The donor's precise address and phone are never part of a donation.** They will be returned to
+  the reservation parties only, with the reservation.
+- **`/my`:** the caller's organization's donations in every status, newest first. It works for an
+  organization that is not approved too (it sees its history; it cannot publish).
+- **Publishing** needs an `APPROVED` organization, otherwise `403 ORGANIZATION_NOT_APPROVED`. A
+  charity or an admin gets `403 FORBIDDEN`.
+- **Editing** is allowed only while the donation is `AVAILABLE` or `RESERVED`
+  (`409 INVALID_DONATION_STATUS` otherwise) and only by the organization that published it
+  (`403 FORBIDDEN`). `totalQuantity` cannot go below what is already reserved
+  (`409 QUANTITY_BELOW_RESERVED`); `availableQuantity` follows it.
+- **Cancelling** moves an `AVAILABLE` or `RESERVED` donation to `CANCELLED`. It cannot be undone.
+- **Expiry:** when `pickupDeadline` passes, an `AVAILABLE` or `RESERVED` donation becomes
+  `EXPIRED` and can no longer be edited or cancelled.
+- The information about the food is the donor's statement. LOQMA does not inspect or certify it;
+  show `allergens: null` as "not stated", never as "no allergens".
+- Dates are sent and returned in UTC ISO 8601 (`2026-12-03T16:00:00.000Z`).
 
 ## Template for new endpoints
 

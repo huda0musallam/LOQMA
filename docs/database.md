@@ -4,7 +4,7 @@
 
 | Piece                           | Purpose                                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma`          | Datasource, generator and models (`Organization`, `User`, `Session`, `AdminAction`)         |
+| `prisma/schema.prisma`          | Datasource, generator and models (auth, organization review, food listings)                 |
 | `prisma.config.ts`              | Prisma 7 config: schema path, migrations path, connection URL for the CLI                   |
 | `backend/src/generated/prisma/` | Generated TypeScript client (git-ignored, recreated by `npm install`)                       |
 | `backend/src/db/prisma.ts`      | The **only** `PrismaClient`, using the `pg` driver adapter; `getPrisma()`, `pingDatabase()` |
@@ -55,9 +55,10 @@ disposable development database. Never run `migrate dev` or `migrate reset` agai
 
 ## Adding models
 
-The schema holds the authentication models (`Organization`, `User`, `Session`) and `AdminAction`
-(the audit record of organization review decisions). Each further feature adds the models it
-needs, following the same conventions:
+The schema holds the authentication models (`Organization`, `User`, `Session`), `AdminAction`
+(the audit record of organization review decisions) and `FoodListing` (surplus food published by
+a restaurant or bakery; "donation" in the API). Each further feature adds the models it needs,
+following the same conventions:
 
 ```prisma
 model Item {
@@ -79,6 +80,9 @@ snake_case table names. Replace it with the real domain.)
 4. Query only from `features/<name>/<name>.repository.ts` via `getPrisma()`. Select only the fields
    you need, and use `getPrisma().$transaction(...)` for multi-step writes.
 5. Add unique constraints, foreign keys and indexes in the schema to enforce invariants.
+6. Prisma cannot declare CHECK constraints. Create the migration with `--create-only`, add them by
+   hand at the end of its SQL (see `food_listings`: quantities stay between 0 and the total), then
+   apply it with `npm run db:migrate:dev` and run `npm run db:generate`.
 
 Team rule: one person merges schema changes at a time. Two people creating migrations in
 parallel produces conflicting migration folders.

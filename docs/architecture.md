@@ -64,7 +64,9 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
 - Codes in use: `VALIDATION_ERROR`, `BAD_REQUEST`, `PAYLOAD_TOO_LARGE`, `NOT_FOUND`,
   `CSRF_REJECTED`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`, and from
   authentication `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `FORBIDDEN`,
-  and from organization review `ORGANIZATION_NOT_FOUND`, `INVALID_ORGANIZATION_STATUS`.
+  from organization review `ORGANIZATION_NOT_FOUND`, `INVALID_ORGANIZATION_STATUS`, and from
+  donations `DONATION_NOT_FOUND`, `INVALID_DONATION_STATUS`, `QUANTITY_BELOW_RESERVED`,
+  `ORGANIZATION_NOT_APPROVED`.
 - Built-in Zod messages use the Arabic locale (`z.config(z.locales.ar())` in `app.ts`); give
   important fields explicit Arabic messages. Reusable helpers live in `lib/schemas.ts`
   (`idParamSchema`, `paginationShape`, `toSkipTake`, `requiredText`, `optionalText`).
@@ -132,15 +134,15 @@ promises to `errorHandler` automatically. Map Prisma's unique-constraint error (
 Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-managed session in an
 `HttpOnly` cookie. Endpoints and payloads are in [API-CONTRACT.md](API-CONTRACT.md).
 
-| File                 | Responsibility                                                                  |
-| -------------------- | ------------------------------------------------------------------------------- |
-| `auth.routes.ts`     | `/register`, `/login`, `/logout`, `/me`; rate limits; `Cache-Control: no-store` |
-| `auth.schemas.ts`    | Zod bodies with Arabic messages (strict objects)                                |
-| `auth.service.ts`    | Registration, sign-in, sign-out, session lookup, the `AuthUser` response shape  |
-| `auth.repository.ts` | The only Prisma queries for users, organizations (on registration) and sessions |
-| `auth.session.ts`    | Session token generation and hashing; the `loqma_session` cookie                |
-| `auth.middleware.ts` | `authenticate` (sets `res.locals.auth`), `currentUser(res)`, `requireRole(...)` |
-| `password.ts`        | Password hashing with Node's built-in `crypto.scrypt`                           |
+| File                 | Responsibility                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| `auth.routes.ts`     | `/register`, `/login`, `/logout`, `/me`; rate limits; `Cache-Control: no-store`           |
+| `auth.schemas.ts`    | Zod bodies with Arabic messages (strict objects)                                          |
+| `auth.service.ts`    | Registration, sign-in, sign-out, session lookup, the `AuthUser` response shape            |
+| `auth.repository.ts` | The only Prisma queries for users, organizations (on registration) and sessions           |
+| `auth.session.ts`    | Session token generation and hashing; the `loqma_session` cookie                          |
+| `auth.middleware.ts` | `authenticate`, `optionalAuthenticate`, `requireRole(...)`, `requireApprovedOrganization` |
+| `password.ts`        | Password hashing with Node's built-in `crypto.scrypt`                                     |
 
 - **Session token:** 256 random bits. Only its SHA-256 is stored (`sessions.token_hash`); the raw
   token exists only in the cookie. Sessions last 7 days, are deleted on logout, and a user's
@@ -156,8 +158,10 @@ Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-
   user with `currentUser(res)`. It lives in the feature (not in `middleware/`) because it needs the
   session repository and shared middleware never imports from features. Restrict by role with
   `requireRole('ADMIN')` (or `'RESTAURANT'`, `'BAKERY'`, `'CHARITY'`) after `authenticate`; a
-  wrong role gives `403 FORBIDDEN`. Organization-status checks are added with the first feature
-  that needs them; ownership is checked in services.
+  wrong role gives `403 FORBIDDEN`. Add `requireApprovedOrganization` after it when the action
+  needs an organization that an admin approved (`403 ORGANIZATION_NOT_APPROVED`). Ownership is
+  checked in services. A public route that shows more to some signed-in users uses
+  `optionalAuthenticate` and `optionalUser(res)` instead.
 - **Users and organizations:** a `MEMBER` user belongs to exactly one organization and an `ADMIN`
   to none (database CHECK). The API reports a member's `role` as the organization type.
 - **Tests:** `auth.test.ts` drives the endpoints with Supertest against an in-memory repository;
@@ -190,6 +194,41 @@ Implemented in `backend/src/features/organizations/` and mounted at `/api/admin/
   automated test until a dedicated test database exists.
 - **Not built yet:** showing the decision reason to the organization itself, and letting an
   organization edit its details.
+
+## Donations (food listings)
+
+Implemented in `backend/src/features/listings/` and mounted at `/api/donations` (see
+[API-CONTRACT.md](API-CONTRACT.md)). The code and the database say "listing" (`FoodListing`,
+`food_listings`); the API and the UI say "donation". Food photos and reservations are not built yet.
+
+- **Who can do what:** browsing is public. Publishing and editing need a `RESTAURANT` or `BAKERY`
+  member of an `APPROVED` organization; cancelling only needs the owner, so a suspended
+  organization can still withdraw food. Ownership is checked in the service, on the locked row.
+- **Visibility:** the public list and the public detail only return listings of `APPROVED`
+  organizations. The owner and admins still see the others; everyone else gets 404.
+- **Privacy:** the repository never selects the donor's phone or precise address for a listing.
+  Only its name, type, governorate and district are public; the rest belongs to the reservation.
+- **Statuses:** `AVAILABLE` (quantity left to reserve), `RESERVED` (fully reserved), `EXPIRED`,
+  `CANCELLED`, and `COMPLETED` (set by the reservation flow, when it exists).
+- **Quantities:** `totalQuantity` and `availableQuantity` are stored; the reserved quantity is
+  their difference. Editing the total keeps the reserved part and re-derives the status. CHECK
+  constraints in the database keep `0 <= available <= total` whatever the code does.
+- **Concurrency:** edits and cancellation run in a transaction that first locks the row
+  (`listingsRepository.lockForUpdate`, a `SELECT ... FOR UPDATE`), so they never work on stale
+  quantities. Reservations must take the same lock.
+- **Expiry policy:** when `pickupDeadline` passes, an `AVAILABLE` or `RESERVED` listing becomes
+  `EXPIRED`. There is no background job: every donations request first runs one atomic
+  `UPDATE` (`expireOverdue`). The reservation feature must extend this policy to the
+  reservations of an expired listing.
+- **Time rules** (`scheduleIssues` in `listings.schemas.ts`): the deadline is in the future and at
+  most 7 days ahead, the pickup start is before the deadline, the preparation time is not in the
+  future. On edit they are checked on the stored values merged with the changes.
+- **Unknown stays unknown:** `allergens`, `preparedAt` and `storageConditions` are null when the
+  donor did not state them. Nothing fills them in.
+- **Tests:** `listings.test.ts` covers access control, search filters, publishing, editing,
+  cancelling and expiry against an in-memory repository. The Prisma queries, the row lock and
+  the CHECK constraints were verified by hand on the development database; they have no
+  automated test until a dedicated test database exists.
 
 ## Splitting work across the team
 

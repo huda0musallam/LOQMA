@@ -80,6 +80,7 @@ model Organization {
 
   users        User[]
   adminActions AdminAction[]
+  listings     FoodListing[]
 
   @@index([status, createdAt])
   @@map("organizations")
@@ -143,4 +144,73 @@ model AdminAction {
 
   @@index([organizationId, createdAt])
   @@map("admin_actions")
+}
+
+// ── Food listings (features/listings; called "donations" in the API) ───────────────────────
+
+enum FoodCategory {
+  PREPARED_MEALS
+  BREAD
+  PASTRIES
+  DESSERTS
+  OTHER
+
+  @@map("food_category")
+}
+
+/// What a listing's quantities count. Kept as an enum so that impact figures can be reported
+/// per unit and never converted from one unit to another.
+enum QuantityUnit {
+  MEAL
+  PIECE
+  KILOGRAM
+  BUNDLE
+  BOX
+
+  @@map("quantity_unit")
+}
+
+/// AVAILABLE: quantity can still be reserved. RESERVED: fully reserved. EXPIRED: the pickup
+/// deadline passed. CANCELLED: withdrawn by the donor.
+enum ListingStatus {
+  AVAILABLE
+  RESERVED
+  COMPLETED
+  EXPIRED
+  CANCELLED
+
+  @@map("listing_status")
+}
+
+/// Surplus food published by a restaurant or bakery. The food information is the donor's own
+/// statement; a null in an optional field means "unknown", never "none".
+model FoodListing {
+  id                String        @id @default(uuid()) @db.Uuid
+  organizationId    String        @map("organization_id") @db.Uuid
+  title             String        @db.VarChar(120)
+  description       String?       @db.VarChar(1000)
+  category          FoodCategory
+  status            ListingStatus @default(AVAILABLE)
+  totalQuantity     Int           @map("total_quantity")
+  /// Still reservable. The reserved quantity is totalQuantity - availableQuantity.
+  availableQuantity Int           @map("available_quantity")
+  quantityUnit      QuantityUnit  @map("quantity_unit")
+  /// People the whole listing can serve, as estimated by the donor.
+  servings          Int
+  ingredients       String        @db.VarChar(1000)
+  /// Known allergens as declared by the donor; null when not stated.
+  allergens         String?       @db.VarChar(500)
+  preparedAt        DateTime?     @map("prepared_at")
+  storageConditions String?       @map("storage_conditions") @db.VarChar(500)
+  /// Null means pickup is possible from the moment of publishing.
+  pickupStartAt     DateTime?     @map("pickup_start_at")
+  pickupDeadline    DateTime      @map("pickup_deadline")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([status, pickupDeadline])
+  @@index([organizationId, createdAt])
+  @@map("food_listings")
 }
