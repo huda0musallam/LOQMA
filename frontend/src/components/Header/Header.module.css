@@ -42,7 +42,7 @@
   height: 2rem;
   place-items: center;
   border-radius: 0.65rem 0.65rem 0.65rem 0.2rem;
-  background: var(--brand-sun);
+  background: transparent;
   color: var(--brand-slate);
   font-size: 1.25rem;
   line-height: 1;
@@ -167,6 +167,8 @@
 .joinLink {
   margin-inline-start: 0.35rem;
   padding-inline: 1rem;
+  min-height: 44px;
+  border-radius: 10px;
   background: var(--brand-slate);
   color: var(--card);
   font-weight: 600;

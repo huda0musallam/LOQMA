@@ -11,16 +11,16 @@
 .accountTypes legend { margin-bottom: 10px; font-size: 14px; font-weight: 600; }
 .accountType, .accountTypeSelected { display: flex; min-height: 70px; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--brand-charcoal); border-radius: 8px; cursor: pointer; }
 .accountType { background: transparent; }
-.accountTypeSelected { background: var(--brand-olive); }
+.accountTypeSelected { background: var(--brand-ivory); border-color: var(--brand-ochre); }
 .accountType input { width: 18px; height: 18px; accent-color: var(--brand-charcoal); }
 .accountType span, .accountTypeSelected span { display: grid; gap: 2px; }
 .accountType small, .accountTypeSelected small { color: rgb(49 48 44 / 82%); font-size: 13px; font-weight: 400; }
-.submit { min-height: 50px; margin-top: 4px; padding: 12px 18px; border: 1px solid var(--brand-charcoal); border-radius: 8px; background: var(--brand-charcoal); color: var(--brand-ivory); font: inherit; font-weight: 600; cursor: pointer; transition: transform 150ms var(--ease-out), background-color 150ms ease, opacity 150ms ease; }
-.submit:hover:not(:disabled) { background: var(--brand-ochre); }
+.submit { min-height: 50px; margin-top: 4px; padding: 12px 22px; border: 1px solid var(--brand-charcoal); border-radius: 11px; background: var(--brand-charcoal); color: var(--brand-ivory); font: inherit; font-weight: 600; cursor: pointer; transition: transform 150ms var(--ease-out), opacity 150ms ease; }
+.submit:hover:not(:disabled) { opacity: .9; }
 .submit:active:not(:disabled) { transform: scale(.98); }
 .submit:disabled { opacity: .65; cursor: wait; }
 .error, .formError { color: var(--brand-charcoal); font-size: 13px; }
-.formError { padding: 10px 12px; border: 1px solid var(--brand-charcoal); background: var(--brand-sand); }
+.formError { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--brand-ivory); }
 .secondary { margin-top: 18px; color: var(--color-text-muted); font-size: 14px; }
 .secondary a, .inlineLink, .passwordToggle { color: var(--brand-charcoal); font-weight: 600; text-underline-offset: 4px; }
 .passwordToggle { justify-self: start; min-height: 36px; padding: 2px 0; border: 0; background: transparent; font: inherit; cursor: pointer; }

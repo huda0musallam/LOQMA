@@ -40,10 +40,10 @@
   --color-focus: var(--ring);
   --color-olive-dark: var(--brand-charcoal);
   --color-teal-dark: var(--brand-charcoal);
-  --status-success-bg: var(--brand-olive);
-  --status-info-bg: var(--brand-sand);
-  --status-danger-bg: var(--brand-sand);
-  --status-warning-bg: var(--brand-gold);
+  --status-success-bg: var(--brand-ivory);
+  --status-info-bg: var(--brand-ivory);
+  --status-danger-bg: var(--brand-ivory);
+  --status-warning-bg: var(--brand-ivory);
   --status-neutral-bg: var(--brand-ivory);
   /* FE1 compatibility names resolve to the approved palette only. */
   --brand-slate: var(--brand-charcoal);
@@ -74,7 +74,7 @@
   --space-16: 4rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.625rem;
-  --radius-lg: 0.75rem;
+  --radius-lg: 0.875rem;
   --content-max-width: 75rem;
   --page-gutter: clamp(1rem, 4vw, 2.5rem);
   --duration-fast: 150ms;

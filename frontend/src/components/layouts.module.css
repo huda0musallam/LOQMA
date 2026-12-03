@@ -2,7 +2,7 @@
 .brand { justify-self: start; color: var(--brand-charcoal); font-size: 28px; font-weight: 700; text-decoration: none; }
 .authLayout { display: grid; width: min(100%, 1120px); grid-template-columns: minmax(0, 1.05fr) minmax(340px, .95fr); align-items: center; gap: clamp(24px, 6vw, 80px); }
 .authPanel { grid-column: 1; width: 100%; padding: clamp(12px, 3vw, 32px) 0; }
-.authArt { grid-column: 2; display: grid; justify-items: center; padding: 24px; background: var(--brand-sand); }
+.authArt { grid-column: 2; display: grid; justify-items: center; padding: 12px; background: transparent; }
 .authArt img { width: 100%; max-width: 540px; height: auto; }
 .authArt p { justify-self: start; font-family: var(--font-display); font-size: clamp(24px, 3vw, 36px); }
 .skipLink { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; z-index: 50; padding: 8px 14px; transform: translateY(-200%); border: 1px solid var(--brand-charcoal); border-radius: 8px; background: var(--brand-charcoal); color: var(--brand-ivory); }
@@ -14,7 +14,7 @@
 .sidebar .brand { display: inline-flex; }
 .sidebar nav { display: grid; gap: 6px; margin-top: 32px; }
 .sidebar nav a { display: flex; min-height: 48px; align-items: center; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; color: var(--brand-charcoal); text-decoration: none; }
-.sidebar nav a:hover, .sidebar nav a[aria-current='page'] { border-color: var(--brand-charcoal); background: var(--brand-olive); }
+.sidebar nav a:hover, .sidebar nav a[aria-current='page'] { border-color: var(--color-border); background: var(--brand-ivory); color: var(--brand-ochre); }
 .mainColumn { width: 100%; min-width: 0; }
 .header { position: sticky; top: 0; z-index: 10; display: flex; min-height: 68px; align-items: center; gap: 16px; padding: 8px 16px; border-bottom: 1px solid var(--color-border); background: var(--brand-ivory); }
 .header h1 { flex: 1; font-family: var(--font-body); font-size: 18px; }
@@ -22,7 +22,7 @@
 .account button, .menuButton { min-height: 44px; padding: 8px 12px; border: 1px solid var(--brand-charcoal); border-radius: 8px; background: transparent; color: var(--brand-charcoal); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 .account button:hover, .menuButton:hover { background: var(--brand-charcoal); color: var(--brand-ivory); }
 .logoutError { color: var(--brand-charcoal); font-size: 13px; }
-.verificationNotice { display: grid; gap: 8px; margin: 16px 16px 0; padding: 14px 16px; border: 1px solid var(--brand-charcoal); border-radius: 8px; background: var(--brand-sand); color: var(--brand-charcoal); }
+.verificationNotice { display: grid; gap: 8px; margin: 16px 16px 0; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--brand-ivory); color: var(--brand-charcoal); }
 .verificationNotice > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .verificationNotice p { line-height: 1.6; }
 .verificationNotice a { justify-self: start; display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
@@ -42,7 +42,7 @@
   .authLayout { grid-template-columns: 1fr; }
   .authPanel { grid-column: 1; grid-row: 1; }
   .authArt { grid-column: 1; grid-row: 2; padding: 12px; }
-  .authArt img { max-height: 220px; object-fit: contain; }
+  .authArt img { max-height: 280px; object-fit: contain; }
 }
 @media (max-width: 480px) { .account span { display: none; } .header { gap: 8px; } }
 @media (prefers-reduced-motion: reduce) { .sidebar, .account button, .menuButton { transition: none; } }

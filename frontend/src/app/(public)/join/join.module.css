@@ -2,10 +2,10 @@
 .hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(2rem,7vw,7rem);padding-bottom:clamp(3rem,8vw,6rem);border-bottom:1px solid var(--color-border)}
 .hero h1{max-width:10ch;margin-top:1rem;font-size:clamp(3.1rem,8vw,6.5rem);line-height:1.18}
 .hero p:not(.kicker){max-width:38ch;margin-top:1.4rem;font-size:1.2rem;line-height:1.9}
-.hero img{width:100%;max-height:30rem;object-fit:contain}
+.hero img{width:100%;max-height:36rem;object-fit:contain}
 .kicker{color:var(--brand-ochre);font-weight:700}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:clamp(2rem,8vw,9rem);padding-block:clamp(2rem,6vw,5rem)}
-.choices article{display:grid;align-content:start;gap:.8rem;border-top:3px solid var(--brand-olive);padding-top:1.3rem}
+.choices article{display:grid;align-content:start;gap:.8rem;border-top:1px solid var(--color-border);padding-top:1.3rem}
 .choices article>span{color:var(--brand-ochre);font-size:1.1rem}
 .choices h2{font-size:clamp(1.6rem,3vw,2.4rem)}
 .choices p{max-width:40ch;color:var(--color-text-muted);line-height:1.9}

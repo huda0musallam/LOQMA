@@ -33,7 +33,8 @@
 }
 
 .links a:hover {
-  background: var(--brand-sand);
+  background: var(--brand-ivory);
+  color: var(--brand-ochre);
 }
 
 .links .action {

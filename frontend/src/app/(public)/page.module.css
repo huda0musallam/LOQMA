@@ -9,20 +9,20 @@
 .heroActions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .buttonPrimary, .buttonSecondary, .buttonAccent { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; padding: 12px 22px; border: 1px solid var(--brand-charcoal); border-radius: 8px; font-weight: 600; text-decoration: none; transition: color 160ms ease, background-color 160ms ease, transform 160ms var(--ease-out); }
 .buttonPrimary { background: var(--brand-charcoal); color: var(--brand-ivory); }
-.buttonPrimary:hover { background: var(--brand-ochre); color: var(--brand-ivory); }
+.buttonPrimary:hover { opacity: .9; }
 .buttonSecondary { background: transparent; color: var(--brand-charcoal); }
-.buttonSecondary:hover { background: var(--brand-sand); }
+.buttonSecondary:hover { background: var(--brand-ivory); }
 .buttonAccent { background: var(--brand-gold); color: var(--brand-charcoal); }
-.buttonAccent:hover { background: var(--brand-olive); }
+.buttonAccent:hover { background: var(--brand-ivory); }
 .buttonPrimary:active, .buttonSecondary:active, .buttonAccent:active { transform: scale(.98); }
 .buttonPrimary:focus-visible, .buttonSecondary:focus-visible, .buttonAccent:focus-visible, .textLink:focus-visible { outline: 3px solid var(--brand-charcoal); outline-offset: 3px; }
 .heroNote { margin-top: 16px; color: rgb(49 48 44 / 78%); font-size: 14px; }
-.heroArtwork { position: relative; width: min(100%, 620px); justify-self: center; animation: meal-arrive 720ms var(--ease-out) 100ms both; }
+.heroArtwork { position: relative; width: min(120%, 760px); justify-self: center; animation: meal-arrive 520ms var(--ease-out) 80ms both; }
 .heroArtwork img { width: 100%; height: auto; }
 .artworkCaption { position: absolute; inset-inline-end: 3%; bottom: 8%; padding: 9px 14px; border-block: 1px solid var(--brand-charcoal); background: var(--brand-ivory); color: var(--brand-charcoal); font-size: 13px; }
 .heroRule { display: flex; min-height: 52px; align-items: center; justify-content: space-between; gap: 12px; margin-top: clamp(24px, 4vw, 48px); padding-inline: max(16px, calc((100vw - 1200px) / 2)); border-block: 1px solid rgb(49 48 44 / 30%); color: var(--brand-charcoal); font-size: 13px; }
 
-.impactSection { padding-block: clamp(52px, 8vw, 96px); background: var(--brand-olive); color: var(--brand-charcoal); }
+.impactSection { padding-block: clamp(40px, 6vw, 72px); background: var(--brand-ivory); color: var(--brand-charcoal); }
 .impactLayout { display: grid; grid-template-columns: minmax(240px, .72fr) minmax(0, 1.28fr); align-items: center; gap: clamp(32px, 6vw, 80px); }
 .impactCopy h2, .sectionHeading h2, .foodIntro h2, .faqLayout h2, .volunteerCopy h2 { font-family: var(--font-display); font-size: clamp(30px, 3.6vw, 46px); line-height: 1.35; }
 .impactCopy p { max-width: 32rem; margin-top: 16px; line-height: 1.8; }
@@ -34,14 +34,14 @@
 .steps { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; padding: 0; list-style: none; }
 .steps::before { position: absolute; top: 49%; inset-inline: 15%; height: 1px; background: rgb(49 48 44 / 36%); content: ''; }
 .step { position: relative; display: grid; align-content: start; }
-.stepImage { display: grid; min-height: 230px; place-items: center; padding: 12px; background: var(--brand-sand); }
+.stepImage { display: grid; min-height: 200px; place-items: center; padding: 12px; background: transparent; }
 .stepImage img { width: 100%; max-height: 250px; object-fit: contain; }
 .stepTitle { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .stepTitle > span { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border: 1px solid var(--brand-charcoal); border-radius: 50%; background: var(--brand-gold); font-weight: 700; }
 .stepTitle h3 { font-size: 24px; }
 .step > p { max-width: 35ch; margin-top: 8px; color: rgb(49 48 44 / 82%); }
 
-.foodSection { padding-block: clamp(56px, 8vw, 88px); background: var(--brand-sand); }
+.foodSection { padding-block: clamp(40px, 6vw, 72px); background: var(--brand-ivory); }
 .foodLayout { display: grid; grid-template-columns: minmax(240px, .65fr) minmax(0, 1.35fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
 .foodIntro h2 { max-width: 10ch; }
 .foodIntro > p:not(.sectionOverline) { max-width: 38ch; margin-top: 14px; line-height: 1.8; }
@@ -59,7 +59,7 @@
 .faqItem[open] summary span::after { transform: rotate(0); }
 .faqItem > p { max-width: 68ch; padding: 0 0 20px; color: rgb(49 48 44 / 82%); }
 
-.volunteerSection { padding-block: clamp(48px, 7vw, 80px); background: var(--brand-charcoal); color: var(--brand-ivory); }
+.volunteerSection { padding-block: clamp(40px, 6vw, 72px); background: var(--brand-ivory); color: var(--brand-charcoal); }
 .volunteerLayout { display: grid; grid-template-columns: .8fr 1.2fr; align-items: center; gap: 32px; }
 .volunteerCopy .sectionOverline { color: var(--brand-gold); }
 .volunteerCopy > p:not(.sectionOverline) { max-width: 36ch; margin-top: 12px; }
@@ -85,7 +85,7 @@
   .heroTitle { font-size: clamp(38px, 11vw, 52px); }
   .heroLead { max-width: 34ch; margin-top: 12px; font-size: 18px; }
   .heroActions { margin-top: 20px; }
-  .heroArtwork { width: min(100%, 500px); grid-row: 2; }
+  .heroArtwork { width: min(115%, 600px); grid-row: 2; }
   .artworkCaption { bottom: 5%; font-size: 12px; }
   .heroRule { padding-inline: 16px; font-size: 12px; }
   .impactLayout, .foodLayout, .faqLayout, .volunteerLayout { grid-template-columns: 1fr; gap: 30px; }

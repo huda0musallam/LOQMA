@@ -12,7 +12,7 @@
 
 .mockNotice {
   padding: 10px 16px;
-  background: var(--status-warning-bg);
+  background: var(--brand-ivory);
   color: var(--brand-charcoal);
   border-block-end: 1px solid var(--color-border);
   text-align: center;
@@ -58,9 +58,9 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 10px;
-  border: 1px solid var(--brand-charcoal);
-  border-radius: 999px;
-  background: var(--status-success-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--brand-ivory);
   color: var(--brand-charcoal);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -91,11 +91,11 @@
   border: 1px solid var(--color-border);
   border-radius: 12px;
   background: var(--color-surface);
-  transition: transform 240ms ease, border-color 240ms ease;
+  transition: transform 180ms var(--ease-out), border-color 180ms ease;
 }
 
 .foodCard:hover {
-  transform: translateY(-4px);
+  transform: translateY(-2px);
   border-color: var(--brand-charcoal);
 }
 
@@ -109,7 +109,7 @@
 .imageFallback {
   display: grid;
   place-items: center;
-  background: var(--status-success-bg);
+  background: var(--brand-ivory);
   color: var(--brand-charcoal);
   font-size: 2rem;
   font-weight: 700;
