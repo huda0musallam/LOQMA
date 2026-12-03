@@ -11,9 +11,10 @@ bakeries to charities, initially in Syria. It coordinates listings, reservations
 receipt records; it never inspects or certifies food safety.
 
 The repository is a **technical foundation**. Implemented: Express/Next.js/Prisma infrastructure,
-the Arabic RTL layout, the API client, shared middleware and `/api/health`. **Not implemented:**
-authentication, organizations, food listings, reservations, reports, impact, audit, admin, their
-database models and their pages.
+the Arabic RTL layout, the API client, shared middleware, `/api/health`, and backend
+authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions;
+models `Organization`, `User`, `Session`). **Not implemented:** organization review, food
+listings, reservations, reports, impact, audit, admin, their database models and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. The
   requirements in `CLAUDE.md` §7–12 describe approved decisions for when a feature is assigned.

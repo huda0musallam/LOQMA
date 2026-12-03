@@ -4,7 +4,7 @@
 
 | Piece                           | Purpose                                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma`          | Datasource (`postgresql`) and generator. **No models yet (foundation stage).**              |
+| `prisma/schema.prisma`          | Datasource, generator and models (`Organization`, `User`, `Session` so far)                 |
 | `prisma.config.ts`              | Prisma 7 config: schema path, migrations path, connection URL for the CLI                   |
 | `backend/src/generated/prisma/` | Generated TypeScript client (git-ignored, recreated by `npm install`)                       |
 | `backend/src/db/prisma.ts`      | The **only** `PrismaClient`, using the `pg` driver adapter; `getPrisma()`, `pingDatabase()` |
@@ -53,9 +53,10 @@ Any other PostgreSQL works with just `DATABASE_URL`.
 `migrate dev` may ask to **reset** the database when it detects drift. Only accept that on a
 disposable development database. Never run `migrate dev` or `migrate reset` against production.
 
-## Adding the first models
+## Adding models
 
-The schema has no models at the foundation stage. Each feature adds the models it needs:
+The schema holds the authentication models (`Organization`, `User`, `Session`). Each further
+feature adds the models it needs, following the same conventions:
 
 ```prisma
 model Item {

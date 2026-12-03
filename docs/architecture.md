@@ -6,7 +6,7 @@
 Browser ──► Next.js (frontend/, port 3000)           pages, layouts, rendering, UI state
    │
    └──────► Express API (backend/, port 4000, /api)  endpoints, validation, business rules,
-                 │                                    auth (planned), all database access
+                 │                                    authentication, all database access
                  └──► Prisma ──► PostgreSQL
 ```
 
@@ -62,7 +62,8 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
   English (for programs); the `message` is Arabic (shown to users).
 - Anything else becomes a generic `500 INTERNAL_ERROR`; details are only logged.
 - Codes in use: `VALIDATION_ERROR`, `BAD_REQUEST`, `PAYLOAD_TOO_LARGE`, `NOT_FOUND`,
-  `CSRF_REJECTED`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
+  `CSRF_REJECTED`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`, and from
+  authentication `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`.
 - Built-in Zod messages use the Arabic locale (`z.config(z.locales.ar())` in `app.ts`); give
   important fields explicit Arabic messages. Reusable helpers live in `lib/schemas.ts`
   (`idParamSchema`, `paginationShape`, `toSkipTake`, `requiredText`, `optionalText`).
@@ -73,7 +74,7 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
 - `originCheck`: POST/PUT/PATCH/DELETE must come from an allowed `Origin` (or `Referer`); requests
   carrying cookies without either are rejected with `403 CSRF_REJECTED`.
 - `rateLimit({ windowMs, max })`: in-memory, per-IP limiter for sensitive routes (login,
-  registration). Not mounted anywhere yet; add it to those routes when they are built.
+  registration). Mounted on `/api/auth/login` and `/api/auth/register`.
 - `runInTransaction(fn)` and `isUniqueViolation(error)` in `db/prisma.ts` for multi-step writes and
   `P2002` handling.
 
@@ -125,22 +126,44 @@ promises to `errorHandler` automatically. Map Prisma's unique-constraint error (
 - **Accessibility:** skip link, landmarks, `aria-current` on the active link, visible
   `:focus-visible`, 44px touch targets, reduced-motion support. Keep these when adding UI.
 
-## Adding authentication (planned, not implemented)
+## Authentication
 
-The approved design (see `CLAUDE.md` §7) is a server-managed session in an `HttpOnly` cookie. It
-belongs to Express:
+Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-managed session in an
+`HttpOnly` cookie. Endpoints and payloads are in [API-CONTRACT.md](API-CONTRACT.md).
 
-1. Store only a hash of the random session token; expire and revoke sessions.
-2. Add user/session models (see [database.md](database.md)); hash passwords with a memory-hard
-   algorithm (Node's built-in `crypto.scrypt`, or Argon2id/bcrypt after agreeing the dependency).
-3. Secrets go in `config/env.ts` with **no default**, never in `NEXT_PUBLIC_*`.
-4. `middleware/authenticate.ts` (who) and `middleware/authorize.ts` (what they may do); check
-   resource ownership in services.
-5. Rate-limit login, registration and password reset with `middleware/rateLimit.ts`.
-6. Cookies across origins: `credentials: 'include'` (client) and `credentials: true` (cors) are
-   already set, and `originCheck` covers CSRF. Choose `SameSite`/`Domain` deliberately: the planned
-   Vercel + Render hosts are different sites, so a shared parent domain is needed for `SameSite=Lax`.
-7. Test allowed and denied paths for every role.
+| File                 | Responsibility                                                                  |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `auth.routes.ts`     | `/register`, `/login`, `/logout`, `/me`; rate limits; `Cache-Control: no-store` |
+| `auth.schemas.ts`    | Zod bodies with Arabic messages (strict objects)                                |
+| `auth.service.ts`    | Registration, sign-in, sign-out, session lookup, the `AuthUser` response shape  |
+| `auth.repository.ts` | The only Prisma queries for users, organizations (on registration) and sessions |
+| `auth.session.ts`    | Session token generation and hashing; the `loqma_session` cookie                |
+| `auth.middleware.ts` | `authenticate` (sets `res.locals.auth`) and `currentUser(res)`                  |
+| `password.ts`        | Password hashing with Node's built-in `crypto.scrypt`                           |
+
+- **Session token:** 256 random bits. Only its SHA-256 is stored (`sessions.token_hash`); the raw
+  token exists only in the cookie. Sessions last 7 days, are deleted on logout, and a user's
+  expired sessions are removed at the next sign-in.
+- **Cookie:** `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when Express runs with
+  `NODE_ENV=production`. `SameSite=Lax` means the frontend and the API must share a registrable
+  domain in production (for example `app.` and `api.` subdomains). The planned Vercel + Render
+  hosts are different sites, so this must be settled before deployment.
+- **Passwords:** scrypt with N=2^15, r=8, p=3 and a random salt; the parameters are stored with
+  each hash. Sign-in failures are generic, and an unknown email costs the same hashing work as a
+  wrong password.
+- **Protecting a route:** add `authenticate` from `features/auth/auth.middleware.ts` and read the
+  user with `currentUser(res)`. It lives in the feature (not in `middleware/`) because it needs the
+  session repository and shared middleware never imports from features. Role, organization-status
+  and ownership checks are added with the first feature that needs them; ownership is checked in
+  services.
+- **Users and organizations:** a `MEMBER` user belongs to exactly one organization and an `ADMIN`
+  to none (database CHECK). The API reports a member's `role` as the organization type.
+- **Tests:** `auth.test.ts` drives the endpoints with Supertest against an in-memory repository;
+  `auth.rateLimit.test.ts` covers the limits. The repository itself has no automated test until a
+  dedicated test database exists.
+- **Not built yet:** admin accounts (no public registration; they will be created by a script),
+  password reset, and, behind a reverse proxy, the `trust proxy` setting that the per-IP rate
+  limit needs to see the real client address.
 
 ## Splitting work across the team
 

@@ -1,6 +1,6 @@
 // LOQMA Prisma schema. Connection URLs live in ../prisma.config.ts, not here (Prisma 7).
-// Foundation stage: no models yet. Each business model is added by the feature that needs it,
-// together with its migration (see docs/database.md for conventions).
+// Each business model is added by the feature that needs it, together with its migration
+// (see docs/database.md for conventions).
 
 generator client {
   provider            = "prisma-client"
@@ -11,4 +11,106 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ── Authentication (features/auth) ─────────────────────────────────────────────────────────
+
+/// MEMBER belongs to exactly one organization; ADMIN belongs to none (CHECK in the migration).
+enum UserRole {
+  MEMBER
+  ADMIN
+
+  @@map("user_role")
+}
+
+enum OrganizationType {
+  RESTAURANT
+  BAKERY
+  CHARITY
+
+  @@map("organization_type")
+}
+
+enum OrganizationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+
+  @@map("organization_status")
+}
+
+/// The 14 governorates of Syria.
+enum Governorate {
+  DAMASCUS
+  RIF_DIMASHQ
+  ALEPPO
+  HOMS
+  HAMA
+  LATAKIA
+  TARTUS
+  IDLIB
+  RAQQA
+  DEIR_EZ_ZOR
+  HASAKAH
+  DARAA
+  SUWAYDA
+  QUNEITRA
+
+  @@map("governorate")
+}
+
+model Organization {
+  id              String             @id @default(uuid()) @db.Uuid
+  type            OrganizationType
+  name            String             @db.VarChar(150)
+  /// Review status. New organizations start as PENDING until an admin reviews them.
+  status          OrganizationStatus @default(PENDING)
+  /// Normalized Syrian number: +963 followed by the national number.
+  phone           String             @db.VarChar(16)
+  governorate     Governorate
+  /// City or district.
+  district        String             @db.VarChar(80)
+  neighborhood    String?            @db.VarChar(80)
+  /// Street or nearest landmark.
+  address         String             @db.VarChar(250)
+  buildingDetails String?            @map("building_details") @db.VarChar(200)
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  /// Stored trimmed and lower-cased.
+  email          String   @unique @db.VarChar(254)
+  passwordHash   String   @map("password_hash") @db.VarChar(255)
+  fullName       String   @map("full_name") @db.VarChar(100)
+  role           UserRole @default(MEMBER)
+  organizationId String?  @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  sessions     Session[]
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// SHA-256 (hex) of the session token. The raw token only exists in the browser cookie.
+  tokenHash String   @unique @map("token_hash") @db.Char(64)
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
 }

@@ -10,23 +10,24 @@
 **Initial target market:** Syria  
 **Primary interface language:** Arabic (RTL)
 
-The repository currently provides the technical foundation only: a working Next.js frontend, an
-Express API, Prisma/PostgreSQL configuration, shared tooling, and documentation. The LOQMA features
-described below (accounts, organizations, food listings, reservations, reports, admin tools,
-impact statistics) are **planned** and are built separately by team members as assigned tasks.
+The repository provides the technical foundation (a working Next.js frontend, an Express API,
+Prisma/PostgreSQL configuration, shared tooling, documentation) and the first backend feature:
+authentication. The other LOQMA features described below (organization review, food listings,
+reservations, reports, admin tools, impact statistics) and every page for them are **planned**
+and are built separately by team members as assigned tasks.
 
 ### Implemented (foundation)
 
-| Area     | What exists                                                                                                                                                                                                                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend  | Express 5 app/server split, Zod-validated env, `validate()` request validation, `{ data }` / `{ error }` envelope, central error handling, request IDs and safe logs, helmet, credentialed CORS allow-list, CSRF origin check, reusable rate limiter, `/api/health` and `/api/health/ready` |
-| Database | Prisma 7 configured for PostgreSQL/Neon (pooled `DATABASE_URL`, direct `DIRECT_URL` for migrations), one shared client, transaction helper. **No models or migrations yet.**                                                                                                                |
-| Frontend | Next.js App Router, Arabic `lang="ar"` / `dir="rtl"` layout, Arabic font stack, design tokens, header/footer, Arabic 404 and error pages, API client, async-state pattern, one foundation page showing the backend connection status                                                        |
-| Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest (+ Supertest, Testing Library), single `npm run check`                                                                                                                                                                                 |
+| Area     | What exists                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend  | Express 5 app/server split, Zod-validated env, `validate()` request validation, `{ data }` / `{ error }` envelope, central error handling, request IDs and safe logs, helmet, credentialed CORS allow-list, CSRF origin check, reusable rate limiter, `/api/health` and `/api/health/ready`, authentication under `/api/auth` (registration with an organization, sign-in, sign-out, `me`; hashed session token in an `HttpOnly` cookie) |
+| Database | Prisma 7 configured for PostgreSQL/Neon (pooled `DATABASE_URL`, direct `DIRECT_URL` for migrations), one shared client, transaction helper. Models so far: `Organization`, `User`, `Session` (migration `auth`).                                                                                                                                                                                                                         |
+| Frontend | Next.js App Router, Arabic `lang="ar"` / `dir="rtl"` layout, Arabic font stack, design tokens, header/footer, Arabic 404 and error pages, API client, async-state pattern, one foundation page showing the backend connection status                                                                                                                                                                                                     |
+| Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest (+ Supertest, Testing Library), single `npm run check`                                                                                                                                                                                                                                                                                                                              |
 
 ### Planned (not implemented)
 
-Authentication and sessions, organization registration and verification, food listings and
+Sign-in and registration pages, admin accounts, organization verification, food listings and
 photos, reservations (immediate hold, handover, receipt), reports and moderation, audit log,
 admin dashboard, impact statistics, and every page for these. An unfinished early draft of some
 of this backend code is kept, outside the build, in `archive/business-draft/` (see its README); it
@@ -203,7 +204,7 @@ LOQMA/
 │       ├── types/                   # shared TypeScript types (empty for now)
 │       ├── config/site.ts           # app name, description, navigation
 │       └── styles/                  # tokens.css (design tokens), global.css
-├── prisma/schema.prisma             # generator + datasource; no models yet
+├── prisma/schema.prisma             # generator, datasource and models (auth so far)
 ├── prisma.config.ts                 # Prisma 7 config: schema, migrations path, CLI connection URL
 ├── docs/                            # architecture, API contract, database, deployment
 ├── archive/business-draft/          # untracked early draft of business code, outside the build
@@ -323,14 +324,14 @@ Do not report a check as passing unless it has actually been run and verified.
 
 ## Documentation
 
-| Document                                     | Contents                                               |
-| -------------------------------------------- | ------------------------------------------------------ |
-| [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions               |
-| [AGENTS.md](AGENTS.md)                       | Condensed rules for AI coding agents                   |
-| [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security |
-| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health only for now) |
-| [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions          |
-| [docs/deployment.md](docs/deployment.md)     | Settings each part needs when it is deployed           |
+| Document                                     | Contents                                                  |
+| -------------------------------------------- | --------------------------------------------------------- |
+| [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions                  |
+| [AGENTS.md](AGENTS.md)                       | Condensed rules for AI coding agents                      |
+| [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security    |
+| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health and auth so far) |
+| [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions             |
+| [docs/deployment.md](docs/deployment.md)     | Settings each part needs when it is deployed              |
 
 Keep documentation consistent with the implementation. Requirements documents (SRS, design) can
 be added under `docs/` when they are written; do not create duplicates of existing documents.
