@@ -89,12 +89,18 @@
 .architecture[data-kind='house'],
 .architecture[data-kind='building'] {
   width: min(57%, 34rem);
+}
+
+.architecture[data-kind='building'] {
   mix-blend-mode: screen;
 }
 
-.architecture[data-kind='house'] .architectureBase,
 .architecture[data-kind='building'] .architectureBase {
   mix-blend-mode: screen;
+}
+
+.architecture[data-kind='house'] .architectureBase {
+  filter: drop-shadow(0 0 0.5rem rgb(235 169 46 / 16%));
 }
 
 .sentence {

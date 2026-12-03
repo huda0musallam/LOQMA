@@ -14,7 +14,7 @@ interface DailyImpactAnimationProps {
 }
 
 const ARCHITECTURE: Record<Exclude<ImpactScene, 'landscape'>, string> = {
-  house: '/assets/impact/house.webp',
+  house: '/assets/impact/house-transparent.png',
   building: '/assets/impact/building.webp',
   village: '/assets/impact/village.webp',
   city: '/assets/impact/city.webp',
