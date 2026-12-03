@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { governorateLabels } from '@/features/locations';
 import styles from './ui.module.css';
 
 export function LoadingState({ label = 'جارٍ التحميل…' }: { label?: string }) {
@@ -14,9 +17,9 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 }
 
 const statusLabels: Record<string, string> = {
-  AVAILABLE: 'متاح', RESERVED: 'تم الحجز', COLLECTED: 'تم الاستلام', PICKED_UP: 'تم التسليم',
+  AVAILABLE: 'متاح', RESERVED: 'تم الحجز', PICKED_UP: 'بانتظار تأكيد الاستلام',
   COMPLETED: 'مكتمل', CANCELLED: 'ملغى', EXPIRED: 'انتهت المهلة', PENDING: 'قيد المراجعة',
-  APPROVED: 'معتمدة', REJECTED: 'مرفوضة',
+  APPROVED: 'معتمدة', REJECTED: 'مرفوضة', SUSPENDED: 'موقوفة',
 };
 
 export function StatusBadge({ status }: { status: string }) {
@@ -25,22 +28,21 @@ export function StatusBadge({ status }: { status: string }) {
 
 export type FoodCardData = {
   id: string; title: string; description?: string; category: string; imageUrl: string | null;
-  availableQuantity: number; pickupDeadline: string; status: string;
+  availableQuantity: number; unit: string; pickupDeadline: string; status: string;
   restaurant: { name: string; governorate: string; district: string };
 };
 
-const categories: Record<string, string> = {
-  COOKED_MEALS: 'وجبات مطبوخة', BAKERY: 'مخبوزات ومعجنات', FRUITS_VEGETABLES: 'خضار وفواكه',
-  PACKAGED_FOOD: 'أغذية معبأة', OTHER: 'أخرى',
+export const foodCategoryLabel: Record<string, string> = {
+  PREPARED_MEALS: 'وجبات محضّرة', BREAD: 'خبز', PASTRIES: 'معجنات', DESSERTS: 'حلويات', OTHER: 'أخرى',
 };
 
 export function FoodCard({ donation }: { donation: FoodCardData }) {
   return <article className={styles.foodCard}>
-    {donation.imageUrl ? <img className={styles.foodImage} src={donation.imageUrl} alt={`صورة ${donation.title}`} /> : <div className={styles.imageFallback} aria-label="لا تتوفر صورة">لقمة</div>}
-    <div className={styles.foodBody}><div className={styles.foodMeta}><span>{categories[donation.category] ?? donation.category}</span><StatusBadge status={donation.status} /></div>
-      <h2>{donation.title}</h2><p>{donation.restaurant.name}</p><p>{donation.restaurant.governorate}، {donation.restaurant.district}</p>
-      <div className={styles.foodMeta}><span>{donation.availableQuantity} وجبة متاحة</span><time dateTime={donation.pickupDeadline}>حتى {new Intl.DateTimeFormat('ar', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(donation.pickupDeadline))}</time></div>
-      <a href={`/food/${donation.id}`}>عرض التفاصيل</a>
+    {donation.imageUrl ? <Image className={styles.foodImage} src={donation.imageUrl} alt={`صورة ${donation.title}`} width={800} height={600} unoptimized /> : <div className={styles.imageFallback} aria-label="لا تتوفر صورة">لقمة</div>}
+      <div className={styles.foodBody}><div className={styles.foodMeta}><span>{foodCategoryLabel[donation.category] ?? 'أخرى'}</span><StatusBadge status={donation.status} /></div>
+      <h2>{donation.title}</h2><p>{donation.restaurant.name}</p><p>{governorateLabels[donation.restaurant.governorate]??donation.restaurant.governorate}، {donation.restaurant.district}</p>
+      <div className={styles.foodMeta}><span>{donation.availableQuantity} {donation.unit || 'وحدة'} متاحة</span><time dateTime={donation.pickupDeadline}>حتى {new Intl.DateTimeFormat('ar', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(donation.pickupDeadline))}</time></div>
+      <Link href={`/food/${donation.id}`}>عرض التفاصيل</Link>
     </div>
   </article>;
 }

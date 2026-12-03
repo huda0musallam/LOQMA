@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+
 :root {
   color-scheme: light;
   --brand-slate: #3d4b58;
@@ -18,6 +20,11 @@
   --color-danger: #a13d35;
   --color-warning: #78540e;
   --color-focus: #315f69;
+  --status-success-bg: #e6eadc;
+  --status-info-bg: #e3eff0;
+  --status-danger-bg: #f5e4e1;
+  --status-warning-bg: #fff2c7;
+  --status-neutral-bg: #eceae5;
   --font-sans: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
