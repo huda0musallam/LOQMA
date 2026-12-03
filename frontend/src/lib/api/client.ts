@@ -44,10 +44,15 @@ function getApiBaseUrl(): string | undefined {
   }
 }
 
-/** Resolves API paths such as a donation's `imageUrl` against the configured Express origin. */
+/**
+ * URL for an API asset such as a donation's `imageUrl`. The browser always loads it (`<img>`), so
+ * it stays a same-origin `/api/...` path and goes through the proxy, whether the component renders
+ * on the server or in the browser. Never the API origin: that would bypass the proxy, differ
+ * between server and client renders, and break when `API_ORIGIN` is missing.
+ */
 export function apiAssetUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
-  return `${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
+  return path.startsWith('/') ? path : `/${path}`;
 }
 
 async function readJson(response: Response): Promise<unknown> {
@@ -89,7 +94,11 @@ export async function apiRequest<S extends z.ZodType>(
       credentials: 'include',
       headers: {
         Accept: 'application/json',
-        ...(rawBody !== undefined ? { 'Content-Type': contentType ?? 'application/octet-stream' } : body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(rawBody !== undefined
+          ? { 'Content-Type': contentType ?? 'application/octet-stream' }
+          : body === undefined
+            ? {}
+            : { 'Content-Type': 'application/json' }),
       },
       body: rawBody !== undefined ? rawBody : body === undefined ? undefined : JSON.stringify(body),
     });
