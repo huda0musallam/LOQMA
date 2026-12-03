@@ -4,13 +4,14 @@ Instructions for AI coding agents working in this repository. [`CLAUDE.md`](CLAU
 authoritative, detailed version of these rules; if the two ever differ, follow `CLAUDE.md` and
 update this file. Read [`README.md`](README.md) for the project overview and setup.
 
-## Current stage: project foundation only
+## Current stage: foundation and first backend features
 
 LOQMA is an Arabic-first platform that coordinates surplus-food donations from restaurants and
 bakeries to charities, initially in Syria. It coordinates listings, reservations, pickup and
 receipt records; it never inspects or certifies food safety.
 
-The repository is a **technical foundation**. Implemented: Express/Next.js/Prisma infrastructure,
+The repository is a **technical foundation with its first backend features** (API only; no
+pages for them yet). Implemented: Express/Next.js/Prisma infrastructure,
 the Arabic RTL layout, the API client, shared middleware, `/api/health`, and backend
 authentication (`/api/auth`: registration in two steps (sign-up, then profile completion),
 sign-in, sign-out, sessions;
