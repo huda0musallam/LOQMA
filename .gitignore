@@ -22,3 +22,6 @@ backend/src/generated/
 Thumbs.db
 .vscode/
 .idea/
+
+# Archived business-feature draft: kept locally, not tracked (see archive/business-draft/README.md)
+archive/

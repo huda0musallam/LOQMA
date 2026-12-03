@@ -31,7 +31,8 @@ audit, the remaining admin features, their database models and their pages.
 
 ## Approved stack
 
-Next.js App Router + React + TypeScript (frontend), Node.js + Express 5 + TypeScript (backend),
+Next.js App Router + React + TypeScript with Tailwind CSS v4, shadcn/ui, Lucide React and Motion
+(frontend), Node.js + Express 5 + TypeScript (backend),
 Neon PostgreSQL + Prisma, Zod, Vitest, ESLint, Prettier. Planned hosting: Vercel, Render, Neon.
 Do not switch to Vite, replace Express with Next.js Route Handlers, add another ORM, create paid
 resources or deploy without approval.
@@ -85,14 +86,16 @@ migration succeeded without running it and reading its output.
 
 ## Frontend rules
 
+- **Before any UI work, read [`DESIGN.md`](DESIGN.md)**, the binding design specification (tokens, typography, layouts, routes, components, copy, ownership). `CLAUDE.md` wins on conflicts; do not build the open decisions in `DESIGN.md` §14 until they are decided.
 - Server Components by default; `'use client'` only for state, effects, events or browser APIs.
 - Every API call uses `apiRequest(path, zodSchema)`; client-side async views use `useAsync` +
   `<AsyncContent>` (`load` must be stable).
 - Arabic is the only UI language: `lang="ar"`, `dir="rtl"`, Arabic loading/empty/error/success
   and validation messages, no language switcher. Code identifiers, API paths and enum values stay
   in English.
-- RTL-safe styling: CSS Modules with tokens from `styles/tokens.css`, logical properties
-  (`margin-inline-start`, `inset-inline-end`, `text-align: start`), never `left`/`right`.
+- RTL-safe styling: Tailwind utilities mapped to the tokens in `styles/tokens.css` (no hardcoded
+  colors), logical utilities/properties (`ms-`/`me-`, `ps-`/`pe-`, `start-`/`end-`, `text-start`;
+  in CSS `margin-inline-start`, `inset-inline-end`), never `left`/`right` (`ml-`, `left-`).
 - Semantic HTML, labelled controls, visible focus, keyboard access, no horizontal overflow at
   360px. `next/link` for navigation, `<button>` for actions.
 - `NEXT_PUBLIC_*` values are public and inlined at build time; never put secrets there.
