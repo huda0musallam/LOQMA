@@ -77,6 +77,7 @@ migration succeeded without running it and reading its output.
 
 ## Frontend rules
 
+- **Before any UI work, read [`DESIGN.md`](DESIGN.md)**, the binding design specification (tokens, typography, layouts, routes, components, copy, ownership). `CLAUDE.md` wins on conflicts; do not build the open decisions in `DESIGN.md` §14 until they are decided.
 - Server Components by default; `'use client'` only for state, effects, events or browser APIs.
 - Every API call uses `apiRequest(path, zodSchema)`; client-side async views use `useAsync` +
   `<AsyncContent>` (`load` must be stable).

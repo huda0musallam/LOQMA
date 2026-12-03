@@ -66,6 +66,7 @@ Before editing:
 
 ## 5. Arabic-First UI and RTL
 
+- **Before any frontend UI work, read [`DESIGN.md`](DESIGN.md)**: the binding design specification (visual identity, tokens, typography, layouts, route registry, shared components, page content, motion, copy and frontend ownership). Follow it for everything visual. If it conflicts with this file, this file wins; record the conflict in `DESIGN.md` §14 and ask instead of choosing silently. Items listed in `DESIGN.md` §14 are open decisions: do not build them until they are decided.
 - Arabic is the default and primary UI language.
 - Set document language to `lang="ar"` and direction to `dir="rtl"`.
 - Ensure navigation, forms, dialogs, tables, cards, dashboards, and icons work correctly in RTL.
@@ -377,7 +378,7 @@ Never claim a check passed unless it was run and its output inspected. Clearly r
 
 For every task:
 
-1. Read `CLAUDE.md` and `README.md`.
+1. Read `CLAUDE.md` and `README.md` (and `DESIGN.md` for frontend UI work).
 2. Inspect the existing repository and relevant files.
 3. Restate the requested outcome and acceptance criteria briefly.
 4. For multi-file work, provide a short plan before implementation.
