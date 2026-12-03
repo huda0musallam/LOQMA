@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readApiOrigin } from '@/config/apiOrigin';
 
 // Mirrors the backend envelope: { data } on success, { error: { code, message, details? } } on failure.
 const successEnvelopeSchema = z.object({ data: z.unknown() });
@@ -28,11 +29,19 @@ interface RequestOptions {
 }
 
 /**
- * Express API origin. Must be written as `process.env.NEXT_PUBLIC_API_BASE_URL` literally so
- * Next.js inlines it at build time. It is public: never put secrets in NEXT_PUBLIC_ variables.
+ * In the browser: '' (same origin). Requests go to `/api/*` on the frontend host, where the
+ * Next.js proxy (app/api/[...path]/route.ts) forwards them to Express, so the session cookie is
+ * first-party. On the server (Server Components): the API origin from `API_ORIGIN`, called
+ * directly; such requests carry no user cookie, so use them for public data only.
+ * Returns undefined when the server-side configuration is missing or invalid.
  */
-function getApiBaseUrl(): string {
-  return (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+function getApiBaseUrl(): string | undefined {
+  if (typeof window !== 'undefined') return '';
+  try {
+    return readApiOrigin();
+  } catch {
+    return undefined;
+  }
 }
 
 /** Resolves API paths such as a donation's `imageUrl` against the configured Express origin. */
@@ -62,11 +71,11 @@ export async function apiRequest<S extends z.ZodType>(
   { method = 'GET', body, rawBody, contentType, signal }: RequestOptions = {},
 ): Promise<z.output<S>> {
   const baseUrl = getApiBaseUrl();
-  if (!baseUrl) {
+  if (baseUrl === undefined) {
     throw new ApiError(
       0,
       'CONFIG_ERROR',
-      'عنوان الخادم غير مضبوط. اضبط NEXT_PUBLIC_API_BASE_URL في frontend/.env.local.',
+      'عنوان الخادم غير مضبوط. اضبط API_ORIGIN في frontend/.env.local.',
     );
   }
 
@@ -75,8 +84,8 @@ export async function apiRequest<S extends z.ZodType>(
     response = await fetch(`${baseUrl}${path}`, {
       method,
       signal,
-      // Send cookies to the API (a session cookie, once authentication exists). The API only
-      // allows its configured frontend origins (CORS allow-list + origin check).
+      // Send the session cookie. Same-origin in the browser, so 'same-origin' would suffice;
+      // 'include' is kept so the rule "always send credentials" holds wherever this runs.
       credentials: 'include',
       headers: {
         Accept: 'application/json',
