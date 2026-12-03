@@ -29,6 +29,8 @@ const detailSelect = {
       id: true,
       type: true,
       reason: true,
+      // Set for a removed listing only.
+      listingId: true,
       createdAt: true,
       admin: { select: { id: true, fullName: true } },
     },

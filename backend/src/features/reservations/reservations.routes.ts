@@ -10,6 +10,7 @@ import {
   requireRole,
 } from '../auth/auth.middleware.js';
 import {
+  adminReservationsQuerySchema,
   confirmReceiptSchema,
   createReservationSchema,
   myReservationsQuerySchema,
@@ -77,5 +78,21 @@ reservationsRouter.patch(
   validate({ params: idParamSchema, body: confirmReceiptSchema }),
   async (req, res) => {
     sendData(res, await reservationsService.receive(currentUser(res), req.params.id, req.body));
+  },
+);
+
+/**
+ * Admin oversight of reservations, mounted at /api/admin/reservations. Admin only, read only.
+ * One reservation is read through GET /api/reservations/:id, which admins may use.
+ */
+export const adminReservationsRouter = Router();
+
+adminReservationsRouter.use(noStore, authenticate, requireRole('ADMIN'));
+
+adminReservationsRouter.get(
+  '/',
+  validate({ query: adminReservationsQuerySchema }),
+  async (req, res) => {
+    sendData(res, await reservationsService.listForAdmin(req.query));
   },
 );

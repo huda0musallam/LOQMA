@@ -7,13 +7,17 @@ import { reservationsRepository } from '../reservations/reservations.repository.
 import { imageStore } from './listingImages.repository.js';
 import { expireOverdue, isOpen, openStatusOf } from './listings.lifecycle.js';
 import {
+  type AdminListingRecord,
   type ListingChanges,
+  type ListingDetailRecord,
   type ListingSummaryRecord,
   listingsRepository,
 } from './listings.repository.js';
 import {
+  type AdminDonationsQuery,
   type CreateDonationInput,
   type MyDonationsQuery,
+  type RemoveDonationInput,
   scheduleIssues,
   type SearchDonationsQuery,
   type UpdateDonationInput,
@@ -80,6 +84,15 @@ function present<T extends ListingSummaryRecord>(record: T) {
   };
 }
 
+/** A listing for admins: also the review status of its organization. */
+function presentForAdmin(record: AdminListingRecord) {
+  const donation = present(record);
+  return {
+    ...donation,
+    restaurant: { ...donation.restaurant, status: record.organization.status },
+  };
+}
+
 /** The organization of a signed-in member; admins have none and own no donations. */
 function organizationIdOf(user: AuthUser): string {
   if (!user.organization) throw forbidden();
@@ -114,7 +127,20 @@ export async function listMine(user: AuthUser, query: MyDonationsQuery) {
  */
 export async function getDetail(viewer: AuthUser | null, id: string) {
   await expireOverdue(new Date(), id);
-  return present(await findVisible(viewer, id));
+  const record = await findVisible(viewer, id);
+  return { ...present(record), removal: await removalOf(viewer, record) };
+}
+
+/**
+ * Why an admin removed the donation. Only its owner and admins are told; to everyone else a
+ * removed donation is simply a cancelled one.
+ */
+async function removalOf(viewer: AuthUser | null, record: ListingDetailRecord) {
+  const mayKnow = viewer?.role === 'ADMIN' || viewer?.organization?.id === record.organization.id;
+  if (!mayKnow || record.status !== 'CANCELLED') return null;
+
+  const removal = await listingsRepository.findRemoval(record.id);
+  return removal ? { reason: removal.reason ?? '', removedAt: removal.createdAt } : null;
 }
 
 async function findVisible(viewer: AuthUser | null, id: string) {
@@ -205,18 +231,70 @@ export async function cancel(user: AuthUser, id: string) {
     const listing = await lockOwned(tx, user, id);
     if (!isOpen(listing.status)) throw invalidStatus();
 
-    const released = await reservationsRepository.releaseReserved(tx, id, {
-      status: 'CANCELLED',
-      cancelledAt: now,
-      cancelledById: user.id,
-    });
-    await listingsRepository.update(tx, id, {
-      status: 'CANCELLED',
-      availableQuantity: listing.availableQuantity + released,
-    });
+    await withdraw(tx, listing, user.id, now);
   });
 
   return getDetail(user, id);
+}
+
+/**
+ * Closes an open listing as CANCELLED, for its donor or for an admin. The caller holds the
+ * listing's row lock.
+ */
+async function withdraw(
+  tx: Tx,
+  listing: { id: string; availableQuantity: number },
+  userId: string,
+  now: Date,
+) {
+  const released = await reservationsRepository.releaseReserved(tx, listing.id, {
+    status: 'CANCELLED',
+    cancelledAt: now,
+    cancelledById: userId,
+  });
+  await listingsRepository.update(tx, listing.id, {
+    status: 'CANCELLED',
+    availableQuantity: listing.availableQuantity + released,
+  });
+}
+
+// ── Admin oversight ──────────────────────────────────────────────────────────────────────
+
+/** Every donation, of every organization and in every status. */
+export async function listForAdmin(query: AdminDonationsQuery) {
+  await expireOverdue(new Date());
+  const { page, pageSize, ...filters } = query;
+  const { items, total } = await listingsRepository.listForAdmin({
+    ...filters,
+    ...toSkipTake(page, pageSize),
+  });
+  return { items: items.map(presentForAdmin), page, pageSize, total };
+}
+
+/**
+ * An admin removes an open donation that breaks the rules. It has the effects of the donor's
+ * own cancellation, and the admin, the time and the reason are recorded in the same
+ * transaction: a donation is never removed without its record.
+ */
+export async function remove(admin: AuthUser, id: string, input: RemoveDonationInput) {
+  const now = new Date();
+  await expireOverdue(now, id);
+
+  await runInTransaction(async (tx) => {
+    const listing = await listingsRepository.lockForUpdate(tx, id);
+    if (!listing) throw donationNotFound();
+    if (!isOpen(listing.status)) throw invalidStatus();
+
+    await withdraw(tx, listing, admin.id, now);
+    await listingsRepository.recordRemoval(tx, {
+      adminId: admin.id,
+      organizationId: listing.organizationId,
+      listingId: id,
+      reason: input.reason,
+    });
+  });
+
+  return getDetail(admin, id);
 }
 
 /**

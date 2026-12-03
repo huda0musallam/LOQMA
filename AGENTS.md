@@ -20,10 +20,11 @@ with their photo (`/api/donations`: public browsing, publishing, editing, cancel
 photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`:
 immediate hold, cancellation, handover, receipt confirmation, expiry; model
 `PickupReservation`), today's public impact (`/api/impact/today`: quantities confirmed as
-received, per unit), and reports (`/api/reports`, `/api/admin/reports`: about a donation or a
-reservation, decided by admins; model `Report`). **Not implemented:** the other impact
-statistics and dashboards, a general audit log, the remaining admin features (moderating
-single donations), their database models and their pages.
+received, per unit), reports (`/api/reports`, `/api/admin/reports`: about a donation or a
+reservation, decided by admins; model `Report`), and admin oversight (`/api/admin/donations`,
+`/api/admin/reservations`: all donations and reservations, removing a donation with a
+recorded reason). **Not implemented:** the other impact statistics and dashboards, a general
+audit log, their database models, and the pages of all these features.
 
 - Do not implement a business feature unless the current task explicitly assigns it. The
   requirements in `CLAUDE.md` §7–12 describe approved decisions for when a feature is assigned.

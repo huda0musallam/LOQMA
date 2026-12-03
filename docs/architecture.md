@@ -211,7 +211,8 @@ Implemented in `backend/src/features/organizations/` and mounted at `/api/admin/
 - **Incomplete profiles** appear in the list with `profileCompleted: false` and no contact
   details. They cannot be approved (`409 PROFILE_INCOMPLETE`) but can be rejected.
 - **Audit:** `admin_actions` rows (who, what, when, reason) are only inserted, never changed. They
-  are returned as the organization's `history`.
+  are returned as the organization's `history`, together with the removals of its donations
+  (see "Admin oversight").
 - **Tests:** `organizations.test.ts` covers access control, listing, details and every allowed and
   refused decision against an in-memory repository. The Prisma queries themselves have no
   automated test until a dedicated test database exists.
@@ -356,8 +357,36 @@ admins. Model `Report`, table `reports`.
 - **Tests:** `reports.test.ts` against the in-memory store. The Prisma queries, the race
   between two decisions and the CHECK constraints were verified by hand on the development
   database.
-- **Not built yet:** letting an admin stop a single donation, notifying the reporter, and
-  attaching photos to a report.
+- **Not built yet:** notifying the reporter, and attaching photos to a report.
+
+## Admin oversight
+
+Admins watch donations and reservations and can remove a donation. There is no separate
+feature folder: each router lives with the data it reads (see
+[API-CONTRACT.md](API-CONTRACT.md)).
+
+- **`/api/admin/donations`** (`adminDonationsRouter` in `listings.routes.ts`): every donation,
+  of every organization and status, with the review status of its organization.
+- **`/api/admin/reservations`** (`adminReservationsRouter` in `reservations.routes.ts`): every
+  reservation, read only. Admins never change a reservation directly.
+- **Removing a donation** (`listings.service.ts`, `remove`) reuses the donor's cancellation
+  (`withdraw`): under the listing's row lock the open donation becomes `CANCELLED`, its
+  `RESERVED` reservations become `CANCELLED` and release their quantity, and the ones already
+  handed over are kept. There is no new listing status.
+- **Audit:** the same transaction inserts an `admin_actions` row of type `DONATION_REMOVED`
+  with the admin, the donor organization, the listing and the required reason, so a donation
+  is never removed without its record. CHECK constraints keep `listing_id` and `reason` set
+  exactly for this type.
+- **Who is told why:** `DonationDetail.removal` is filled for the owner and for admins only;
+  everyone else sees a cancelled donation. The entry also shows in the organization's
+  `history`.
+- **Removing is not suspending:** the organization keeps its status. Suspension is a separate
+  decision in organization review.
+- **Tests:** `listings.admin.test.ts` and `reservations.admin.test.ts` against the in-memory
+  store, including that nothing changes when the record cannot be written. The queries, two
+  simultaneous removals and the CHECK constraints were verified by hand on the development
+  database.
+- **Not built yet:** restoring a removed donation, and a general audit log of other actions.
 
 ## Splitting work across the team
 

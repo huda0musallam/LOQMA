@@ -266,6 +266,7 @@ describe('GET /api/donations/:id', () => {
       },
       createdAt: '2026-12-01T10:00:00.000Z',
       updatedAt: '2026-12-01T10:00:00.000Z',
+      removal: null,
     });
   });
 
@@ -480,6 +481,7 @@ describe('POST /api/donations', () => {
       restaurant: expect.objectContaining({ id: DONOR_ORG, name: 'مطعم الشام' }),
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
+      removal: null,
     });
     expect(store.listings).toHaveLength(1);
     expect(store.listings[0]?.organizationId).toBe(DONOR_ORG);

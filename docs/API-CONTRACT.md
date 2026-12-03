@@ -3,8 +3,9 @@
 Implemented: the health checks, authentication (`/api/auth`), organization review
 (`/api/admin/organizations`), donations with their photo (`/api/donations`), reservations
 (`/api/reservations`), today's public impact (`/api/impact/today`) and reports (`/api/reports`,
-`/api/admin/reports`). The other business endpoints (dashboards, admin moderation of donations)
-are added here by the team member who builds each feature,
+`/api/admin/reports`) and admin oversight of donations and reservations (`/api/admin/donations`,
+`/api/admin/reservations`). The other business endpoints (dashboards) are added here by the
+team member who builds each feature,
 **before** implementing it.
 
 Agree on each endpoint here **before** building its frontend and backend, so both sides can work
@@ -165,11 +166,16 @@ type OrganizationDetail = OrganizationSummary & {
   address: string | null; // null until the profile is completed
   buildingDetails: string | null;
   users: { id: string; fullName: string; email: string }[];
-  // Review decisions, newest first.
+  // Admin decisions about the organization and its donations, newest first.
   history: {
     id: string;
-    type: 'ORGANIZATION_APPROVED' | 'ORGANIZATION_REJECTED' | 'ORGANIZATION_SUSPENDED';
+    type:
+      | 'ORGANIZATION_APPROVED'
+      | 'ORGANIZATION_REJECTED'
+      | 'ORGANIZATION_SUSPENDED'
+      | 'DONATION_REMOVED'; // an admin removed one of its donations
     reason: string | null;
+    donationId: string | null; // set for DONATION_REMOVED only
     createdAt: string;
     admin: { id: string; fullName: string };
   }[];
@@ -250,6 +256,9 @@ type DonationDetail = Donation & {
   allergens: string | null; // null means the donor did not state them: unknown, NOT "none"
   preparedAt: string | null; // null means unknown
   storageConditions: string | null; // null means unknown
+  // Set when an admin removed the donation (status CANCELLED), and only for its owner and for
+  // admins. Null for everyone else, and when the donor cancelled it itself.
+  removal: { reason: string; removedAt: string } | null;
   updatedAt: string;
 };
 
@@ -292,6 +301,9 @@ type UpdateDonation = Partial<CreateDonation>;
   (`409 QUANTITY_BELOW_RESERVED`); `availableQuantity` follows it.
 - **Cancelling** moves an `AVAILABLE` or `RESERVED` donation to `CANCELLED`. It cannot be undone.
   Its reservations that were not handed over yet are cancelled with it.
+- **Removed by an admin:** a donation can also become `CANCELLED` because an admin removed it
+  (see "Admin oversight"). Its owner then finds the reason in `removal`; show it in the
+  donor's own donation page. Other visitors see a cancelled donation and `removal: null`.
 - **Expiry:** when `pickupDeadline` passes, an `AVAILABLE` or `RESERVED` donation is closed and
   can no longer be edited or cancelled: it becomes `COMPLETED` if some of it was handed over to
   a charity, otherwise `EXPIRED`. See "Reservations".
@@ -548,6 +560,49 @@ type ReportDecision = {
   `PATCH /api/admin/organizations/:id/status`.
 - LOQMA does not inspect food. A report records what an organization states; show the
   responsibility notice next to the report form.
+
+## Admin oversight (`/api/admin/donations`, `/api/admin/reservations`)
+
+Admin only: `401 UNAUTHENTICATED` without a session, `403 FORBIDDEN` for any other role. An
+admin reads one donation or one reservation through the normal routes
+(`GET /api/donations/:id`, `GET /api/reservations/:id`), which show everything to admins.
+
+| Method | Path                              | Request                                                                 | Success                             | Errors                                                                          |
+| ------ | --------------------------------- | ----------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
+| GET    | `/api/admin/donations`            | query `status?`, `organizationId?`, `search?`, `page?`, `pageSize?`     | `200 { data: Page<AdminDonation> }` | `400 VALIDATION_ERROR`                                                          |
+| PATCH  | `/api/admin/donations/:id/remove` | body `RemoveDonation`                                                   | `200 { data: DonationDetail }`      | `400 VALIDATION_ERROR`, `404 DONATION_NOT_FOUND`, `409 INVALID_DONATION_STATUS` |
+| GET    | `/api/admin/reservations`         | query `status?`, `donationId?`, `organizationId?`, `page?`, `pageSize?` | `200 { data: Page<Reservation> }`   | `400 VALIDATION_ERROR`                                                          |
+
+```ts
+// A Donation whose `restaurant` also carries the review status of the organization.
+type AdminDonation = Omit<Donation, 'restaurant'> & {
+  restaurant: Donation['restaurant'] & { status: OrganizationStatus };
+};
+
+type RemoveDonation = {
+  reason: string; // 5 to 500, required: it is recorded and shown to the donor
+};
+```
+
+- **Donations list:** every donation, of every organization (approved or not) and in every
+  status, newest first. `organizationId` narrows it to one donor, `status` to one status,
+  `search` to a part of the title or description.
+- **Removing a donation** is the admin's way to stop a donation that breaks the rules (for
+  example after a report). It works like the donor's own cancellation: an `AVAILABLE` or
+  `RESERVED` donation becomes `CANCELLED`, its reservations that were not handed over become
+  `CANCELLED` and their quantity is released, and reservations already handed over are kept so
+  the charity can still confirm its receipt. A donation that is already closed gives
+  `409 INVALID_DONATION_STATUS`. It cannot be undone.
+- **The removal is recorded** with the admin, the time and the reason. The donor and admins see
+  it as `removal` in `DonationDetail`; it also appears in the history of the organization
+  (`GET /api/admin/organizations/:id`) as a `DONATION_REMOVED` entry with its `donationId`.
+- **Removing does not suspend the organization.** Use
+  `PATCH /api/admin/organizations/:id/status` for that.
+- **Reservations list:** every reservation, newest first, in the same shape the parties see.
+  `organizationId` returns the reservations an organization is a party of, as the charity that
+  reserved or as the donor; `donationId` the reservations of one donation.
+- Admins only read reservations. A reservation changes through its parties, or when its
+  donation is cancelled, removed or expires.
 
 ## Template for new endpoints
 

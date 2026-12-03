@@ -36,3 +36,13 @@ export const myReservationsQuerySchema = z.object({
 });
 
 export type MyReservationsQuery = z.output<typeof myReservationsQuerySchema>;
+
+export const adminReservationsQuerySchema = z.object({
+  ...paginationShape,
+  status: z.enum(ReservationStatus, { error: 'حالة الحجز غير صالحة.' }).optional(),
+  donationId: z.uuid({ error: 'معرّف التبرع غير صالح.' }).optional(),
+  /** An organization on either side: the charity that reserved, or the donor. */
+  organizationId: z.uuid({ error: 'معرّف المنظمة غير صالح.' }).optional(),
+});
+
+export type AdminReservationsQuery = z.output<typeof adminReservationsQuerySchema>;
