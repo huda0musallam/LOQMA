@@ -1,20 +1,148 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { useAuth } from '@/features/auth/context';
-import { normalizeSyrianPhone, governorateSchema } from '@/features/auth/types';
-import { apiFieldErrors, apiMessage } from '@/features/auth/form-errors';
-import { updateProfile } from '@/features/profile/service';
-import { governorates } from '@/features/locations';
+import { useEffect, useState, type FormEvent } from 'react';
 import { StatusBadge } from '@/components';
+import { useAuth } from '@/features/auth/context';
+import { apiFieldErrors, apiMessage } from '@/features/auth/form-errors';
+import { governorates } from '@/features/locations';
+import { normalizeSyrianPhone } from '@/features/auth/types';
+import { profileInputSchema, updateProfile, type ProfileUpdate } from '@/features/profile/service';
 import styles from './profile.module.css';
 
-export default function ProfilePage(){
- const {user,updateUser}=useAuth();const organization=user?.organization;const [form,setForm]=useState({fullName:user?.fullName??'',organizationName:organization?.name??'',phone:organization?.phone??'',governorate:organization?.governorate??'DAMASCUS',district:organization?.district??'',neighborhood:organization?.neighborhood??'',address:organization?.address??'',buildingDetails:organization?.buildingDetails??''});const [errors,setErrors]=useState<Record<string,string>>({});const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
- function change(key:keyof typeof form,value:string){setForm(current=>({...current,[key]:value}));setErrors(current=>({...current,[key]:''}));}
- async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();setMessage('');const nextErrors:Record<string,string>={};if(form.fullName.trim().length<2||form.fullName.length>100)nextErrors.fullName='يجب أن يتراوح الاسم بين حرفين و١٠٠ حرف.';if(form.organizationName.trim().length<2||form.organizationName.length>150)nextErrors.organizationName='يجب أن يتراوح اسم الجهة بين حرفين و١٥٠ حرفاً.';const normalizedPhone=normalizeSyrianPhone(form.phone);if(!normalizedPhone)nextErrors.phone='أدخل رقم هاتف سورياً صالحاً.';const parsedGovernorate=governorateSchema.safeParse(form.governorate);if(!parsedGovernorate.success)nextErrors.governorate='اختر محافظة صحيحة.';if(form.district.trim().length<1||form.district.length>80)nextErrors.district='أدخل المدينة أو المنطقة (حتى ٨٠ حرفاً).';if(form.neighborhood.length>80)nextErrors.neighborhood='يجب ألا يتجاوز الحي ٨٠ حرفاً.';if(form.address.trim().length<5||form.address.length>250)nextErrors.address='يجب أن يتراوح العنوان بين ٥ و٢٥٠ حرفاً.';if(form.buildingDetails.length>200)nextErrors.buildingDetails='يجب ألا تتجاوز التفاصيل ٢٠٠ حرف.';if(Object.keys(nextErrors).length){setErrors(nextErrors);return;}if(!normalizedPhone||!parsedGovernorate.success)return;setErrors({});setBusy(true);try{const updated=await updateProfile({...form,fullName:form.fullName.trim(),phone:normalizedPhone,organizationName:form.organizationName.trim(),district:form.district.trim(),neighborhood:form.neighborhood.trim()||null,address:form.address.trim(),buildingDetails:form.buildingDetails.trim()||null});updateUser(updated);setMessage('تم حفظ بيانات الملف الشخصي.');}catch(error){setErrors(apiFieldErrors(error));setMessage(apiMessage(error,'تعذر حفظ التغييرات. حاول مجدداً.'));}finally{setBusy(false);}}
- if(!user)return null;
- return <section className={styles.page}><header><h1>الملف الشخصي</h1><p>حدّث بيانات التواصل والعنوان المرتبطين بحسابك.</p></header><div className={styles.readonly}><span>نوع الجهة: {user.role==='CHARITY'?'جمعية خيرية':user.role==='BAKERY'?'مخبز':user.role==='RESTAURANT'?'مطعم':'إدارة'}</span>{organization&&<span>حالة الاعتماد: <StatusBadge status={organization.status}/></span>}<span>البريد الإلكتروني: <bdi dir="ltr">{user.email}</bdi></span></div>{organization&&organization.status!=='APPROVED'&&<p className={styles.notice}>الجهة {organization.status==='SUSPENDED'?'موقوفة':'غير معتمدة حالياً'}. تعديل اسم الجهة قد يعيد طلب الاعتماد للمراجعة.</p>}
- <form className={styles.form} onSubmit={submit}><label>اسم المسؤول<input value={form.fullName} onChange={e=>change('fullName',e.target.value)} aria-invalid={Boolean(errors.fullName)}/>{errors.fullName&&<span className={styles.error}>{errors.fullName}</span>}</label>{organization&&<><label>اسم الجهة<input value={form.organizationName} onChange={e=>change('organizationName',e.target.value)} aria-invalid={Boolean(errors.organizationName)}/>{errors.organizationName&&<span className={styles.error}>{errors.organizationName}</span>}</label><label>رقم الهاتف<input type="tel" value={form.phone} onChange={e=>change('phone',e.target.value)} aria-invalid={Boolean(errors.phone)}/>{errors.phone&&<span className={styles.error}>{errors.phone}</span>}</label><label>المحافظة<select value={form.governorate} onChange={e=>change('governorate',e.target.value)}>{governorates.map(([code,label])=><option value={code} key={code}>{label}</option>)}</select>{errors.governorate&&<span className={styles.error}>{errors.governorate}</span>}</label><label>المدينة أو المنطقة<input value={form.district} onChange={e=>change('district',e.target.value)}/>{errors.district&&<span className={styles.error}>{errors.district}</span>}</label><label>الحي (اختياري)<input value={form.neighborhood} onChange={e=>change('neighborhood',e.target.value)}/>{errors.neighborhood&&<span className={styles.error}>{errors.neighborhood}</span>}</label><label>الشارع أو أقرب نقطة علّام<input value={form.address} onChange={e=>change('address',e.target.value)}/>{errors.address&&<span className={styles.error}>{errors.address}</span>}</label><label>تفاصيل البناء (اختياري)<input value={form.buildingDetails} onChange={e=>change('buildingDetails',e.target.value)}/>{errors.buildingDetails&&<span className={styles.error}>{errors.buildingDetails}</span>}</label></>}
- <button type="submit" disabled={busy}>{busy?'جارٍ الحفظ…':'حفظ التغييرات'}</button>{message&&<p role="status" className={message.startsWith('تم')?styles.success:styles.error}>{message}</p>}</form></section>;
+type ProfileDraft = {
+  establishmentType: '' | 'RESTAURANT' | 'BAKERY';
+  phone: string; governorate: string; district: string; neighborhood: string; address: string; buildingDetails: string;
+};
+
+function initialDraft(user: NonNullable<ReturnType<typeof useAuth>['user']>): ProfileDraft {
+  const org = user.organization;
+  return {
+    establishmentType: user.role === 'RESTAURANT' || user.role === 'BAKERY' ? user.role : '',
+    phone: org?.phone ?? '', governorate: org?.governorate ?? 'DAMASCUS', district: org?.district ?? '',
+    neighborhood: org?.neighborhood ?? '', address: org?.address ?? '', buildingDetails: org?.buildingDetails ?? '',
+  };
+}
+
+export default function ProfilePage() {
+  const { user, updateUser } = useAuth();
+  const [form, setForm] = useState<ProfileDraft | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [feedback, setFeedback] = useState('');
+  const [busy, setBusy] = useState(false);
+  const canEdit = user?.organization?.status === 'PENDING';
+
+  useEffect(() => {
+    if (!user) return;
+    let draft = initialDraft(user);
+    try {
+      const stored = sessionStorage.getItem(`loqma-profile-draft:${user.id}`);
+      if (stored) draft = { ...draft, ...JSON.parse(stored) as Partial<ProfileDraft> };
+    } catch { /* A damaged draft is ignored; the server profile remains authoritative. */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setForm(draft);
+    setDraftReady(true);
+  }, [user]);
+
+  useEffect(() => {
+    if (user && form && draftReady) sessionStorage.setItem(`loqma-profile-draft:${user.id}`, JSON.stringify(form));
+  }, [draftReady, form, user]);
+
+  if (!user || !form) return null;
+  const activeUser = user;
+  const activeForm = form;
+  const organization = activeUser.organization;
+
+  function change(key: keyof ProfileDraft, value: string) {
+    setForm((current) => current ? { ...current, [key]: value } : current);
+    setErrors((current) => ({ ...current, [key]: '' }));
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFeedback('');
+    const phone = normalizeSyrianPhone(activeForm.phone);
+    if (!phone) {
+      setErrors({ phone: 'أدخل رقم هاتف سورياً صالحاً، مثل 0944123456.' });
+      return;
+    }
+    const raw: ProfileUpdate = {
+      phone,
+      governorate: activeForm.governorate as ProfileUpdate['governorate'],
+      district: activeForm.district.trim(),
+      neighborhood: activeForm.neighborhood.trim() || null,
+      address: activeForm.address.trim(),
+      buildingDetails: activeForm.buildingDetails.trim() || null,
+      ...(activeUser.accountType === 'DONOR' && activeForm.establishmentType ? { establishmentType: activeForm.establishmentType } : {}),
+    };
+    if (activeUser.accountType === 'DONOR' && !activeForm.establishmentType) {
+      setErrors({ establishmentType: 'اختر نوع المنشأة لإكمال الملف.' });
+      return;
+    }
+    const parsed = profileInputSchema.safeParse(raw);
+    if (!parsed.success) {
+      setErrors(Object.fromEntries(parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message])));
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    try {
+      const updated = await updateProfile(parsed.data);
+      updateUser(updated);
+      sessionStorage.removeItem(`loqma-profile-draft:${activeUser.id}`);
+      setForm(initialDraft(updated));
+      setFeedback('تم حفظ بيانات الجهة. حالة الاعتماد الحالية تظهر كما أرسلها الخادم.');
+    } catch (error) {
+      setErrors(apiFieldErrors(error));
+      setFeedback(apiMessage(error, 'تعذر حفظ بيانات الجهة. حاول مجدداً.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={styles.page}>
+      <header className={styles.heading}>
+        <p className={styles.kicker}>بيانات الجهة</p>
+        <h1>الملف الشخصي</h1>
+        <p>{user.profileCompleted ? 'يمكن تعديل الملف ما دامت الجهة قيد المراجعة.' : 'أكمل بيانات الجهة لإتاحة الإجراءات التي تتطلب ملفاً مكتملاً.'}</p>
+      </header>
+      <div className={styles.identity}>
+        <div><span>اسم الجهة</span><strong>{organization?.name}</strong></div>
+        <div><span>المسؤول</span><strong>{user.fullName}</strong></div>
+        <div><span>البريد الإلكتروني</span><bdi dir="ltr">{user.email}</bdi></div>
+        {organization && <div><span>حالة الاعتماد</span><StatusBadge status={organization.status} /></div>}
+      </div>
+      {organization && organization.status !== 'APPROVED' && (
+        <p className={styles.notice} role="status">
+          {organization.status === 'PENDING' ? 'الجهة قيد التحقق. إكمال هذا الملف لا يغيّر حالة الاعتماد؛ القرار يصدر من الخادم.' : organization.status === 'REJECTED' ? 'الجهة مرفوضة حالياً. لا يمكن تعديل الملف بعد قرار المراجعة.' : 'الجهة موقوفة حالياً. الإجراءات المقيدة يحددها الخادم.'}
+        </p>
+      )}
+      {organization && (
+        <form className={styles.form} onSubmit={submit} noValidate>
+          {user.accountType === 'DONOR' && <label>نوع المنشأة
+            <select disabled={!canEdit || busy} value={activeForm.establishmentType} onChange={(event) => change('establishmentType', event.target.value)} aria-invalid={Boolean(errors.establishmentType)}>
+              <option value="">اختر نوع المنشأة</option><option value="RESTAURANT">مطعم</option><option value="BAKERY">مخبز</option>
+            </select>{errors.establishmentType && <small className={styles.error}>{errors.establishmentType}</small>}
+          </label>}
+          <label>رقم الهاتف
+            <input type="tel" dir="ltr" autoComplete="tel" disabled={!canEdit || busy} value={activeForm.phone} onChange={(event) => change('phone', event.target.value)} aria-invalid={Boolean(errors.phone)} />
+            {errors.phone && <small className={styles.error}>{errors.phone}</small>}
+          </label>
+          <label>المحافظة
+            <select disabled={!canEdit || busy} value={activeForm.governorate} onChange={(event) => change('governorate', event.target.value)} aria-invalid={Boolean(errors.governorate)}>
+              {governorates.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </select>{errors.governorate && <small className={styles.error}>{errors.governorate}</small>}
+          </label>
+          <label>المدينة أو المنطقة<input disabled={!canEdit || busy} value={activeForm.district} onChange={(event) => change('district', event.target.value)} aria-invalid={Boolean(errors.district)} />{errors.district && <small className={styles.error}>{errors.district}</small>}</label>
+          <label>الحي (اختياري)<input disabled={!canEdit || busy} value={activeForm.neighborhood} onChange={(event) => change('neighborhood', event.target.value)} aria-invalid={Boolean(errors.neighborhood)} />{errors.neighborhood && <small className={styles.error}>{errors.neighborhood}</small>}</label>
+          <label>الشارع أو أقرب نقطة دالة<input disabled={!canEdit || busy} value={activeForm.address} onChange={(event) => change('address', event.target.value)} aria-invalid={Boolean(errors.address)} />{errors.address && <small className={styles.error}>{errors.address}</small>}</label>
+          <label>تفاصيل البناء (اختياري)<input disabled={!canEdit || busy} value={activeForm.buildingDetails} onChange={(event) => change('buildingDetails', event.target.value)} aria-invalid={Boolean(errors.buildingDetails)} />{errors.buildingDetails && <small className={styles.error}>{errors.buildingDetails}</small>}</label>
+          {canEdit && <button className={styles.submit} type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : activeUser.profileCompleted ? 'حفظ بيانات الملف' : 'إكمال الملف وإرساله للمراجعة'}</button>}
+          {!canEdit && <p className={styles.locked}>الملف مقفل بعد قرار المراجعة. تعرض هذه الصفحة الحالة الحالية فقط.</p>}
+          {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
+        </form>
+      )}
+    </section>
+  );
 }

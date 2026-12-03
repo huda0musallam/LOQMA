@@ -14,13 +14,7 @@ const registration = {
   organizationName: 'جمعية النور',
   email: 'charity@example.test',
   password: 'Password123',
-  phone: '+963944123456',
-  role: 'CHARITY' as const,
-  governorate: 'DAMASCUS' as const,
-  district: 'الميدان',
-  neighborhood: null,
-  address: 'شارع النور',
-  buildingDetails: null,
+  accountType: 'CHARITY' as const,
 };
 
 describe('isolated mock service flows', () => {

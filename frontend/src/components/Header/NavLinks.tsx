@@ -31,10 +31,9 @@ export function NavLinks() {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [isOpen]);
 
-  useEffect(() => setIsOpen(false), [pathname]);
   const dashboardHref = user?.role === 'CHARITY'
     ? '/charity/dashboard'
-    : user?.role === 'RESTAURANT' || user?.role === 'BAKERY'
+    : user?.role === 'RESTAURANT' || user?.role === 'BAKERY' || user?.role === 'DONOR'
       ? '/restaurant/dashboard'
       : '/profile';
 

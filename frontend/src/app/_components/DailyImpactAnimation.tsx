@@ -149,18 +149,6 @@ export function DailyImpactAnimation({
                 event.currentTarget.style.visibility = 'hidden';
               }}
             />
-            <Image
-              className={styles.architectureLit}
-              src={ARCHITECTURE[scene]}
-              alt=""
-              aria-hidden="true"
-              width={985}
-              height={550}
-              sizes={compact ? '(max-width: 768px) 70vw, 440px' : '(max-width: 768px) 85vw, 760px'}
-              onError={(event) => {
-                event.currentTarget.style.visibility = 'hidden';
-              }}
-            />
           </span>
         )}
       </div>
@@ -168,6 +156,7 @@ export function DailyImpactAnimation({
       <p className={styles.sentence} aria-live="polite">
         {sentence}
       </p>
+      <p className={styles.disclaimer}>تصوّر بصري تقريبي للأثر، وليس إحصاءً لعدد السكان أو المستفيدين.</p>
     </section>
   );
 }

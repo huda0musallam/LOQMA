@@ -24,9 +24,6 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang="ar" dir="rtl" className={plexArabic.variable}>
       <body>
         <div className={styles.shell}>
-          <a className={styles.skipLink} href="#main-content">
-            انتقل إلى المحتوى الرئيسي
-          </a>
           <AuthProvider>{children}</AuthProvider>
         </div>
       </body>

@@ -1,14 +1,7 @@
 import type { ReactNode } from 'react';
-import { RestaurantNavigation } from '../../_components/RestaurantNavigation';
+import { AuthGuard } from '@/features/auth/guard';
+import { DashboardLayout } from '@/components/layouts';
 
-/** Restaurant pages use a focused dashboard shell without public navigation. */
-export default function RestaurantLayout({ children }: Readonly<{ children: ReactNode }>) {
-  return (
-    <>
-      <RestaurantNavigation />
-      <main id="main-content" tabIndex={-1}>
-        {children}
-      </main>
-    </>
-  );
+export default function RestaurantHomeLayout({ children }: Readonly<{ children: ReactNode }>) {
+  return <AuthGuard role="RESTAURANT"><DashboardLayout role="RESTAURANT">{children}</DashboardLayout></AuthGuard>;
 }

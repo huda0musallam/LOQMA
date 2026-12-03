@@ -1,1 +1,14 @@
-.page{display:grid;gap:20px;max-width:760px;margin-inline:auto}.page header{display:grid;gap:8px}.kicker{color:var(--color-success);font-weight:600}.form{display:grid;gap:14px;padding:20px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px}.form label{display:grid;gap:6px}.form input,.form select,.form textarea{width:100%;padding:8px 12px;border:1px solid var(--color-input);border-radius:8px;background:var(--color-surface);color:var(--color-text)}.form textarea{min-height:100px}.form button{justify-self:start;min-height:46px;padding:8px 18px;border:1px solid var(--color-primary);border-radius:8px;background:var(--color-primary);color:var(--color-on-primary);cursor:pointer}.form button:disabled{opacity:.6}.error{color:var(--color-danger);font-size:.875rem}.success{display:grid;gap:12px;padding:24px;background:var(--color-surface);border:1px solid var(--color-success);border-radius:12px}
+.page{width:min(calc(100% - 2rem),72rem);margin-inline:auto;padding-block:clamp(3rem,8vw,7rem)}
+.intro{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(2rem,8vw,8rem);padding-bottom:clamp(2rem,6vw,5rem);border-bottom:1px solid var(--color-border)}
+.intro h1{margin-top:.8rem;font-size:clamp(3rem,7vw,5.7rem);line-height:1.2}
+.intro p:not(.kicker){max-width:38ch;margin-top:1.25rem;line-height:1.9}
+.intro img{width:100%;max-height:25rem;object-fit:contain}
+.kicker{color:var(--brand-ochre);font-weight:700}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem 1.5rem;max-width:52rem;padding-block:2.5rem}
+.form h2{grid-column:1/-1;font-size:1.6rem}
+.form label{display:grid;gap:.4rem;font-weight:600}
+.form input,.form select,.form textarea{width:100%;min-height:3rem;padding:.65rem .75rem;border:1px solid var(--color-border);border-radius:0;background:var(--brand-ivory);color:var(--brand-charcoal);font:inherit}
+.form textarea{min-height:7rem;resize:vertical}
+.form button{width:fit-content;min-height:3rem;padding:.7rem 1.25rem;border:0;background:var(--brand-charcoal);color:var(--brand-ivory);font:inherit;font-weight:700}
+.form button:disabled{opacity:.6}.error{grid-column:1/-1;color:var(--brand-charcoal);font-weight:600}.success{padding-block:4rem}
+@media(max-width:700px){.intro{grid-template-columns:1fr;gap:1rem}.intro img{max-height:18rem}.form{grid-template-columns:1fr}.form h2,.error{grid-column:auto}}

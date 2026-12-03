@@ -32,6 +32,12 @@
   color: var(--color-text-muted);
 }
 
+.disclaimer {
+  max-width: 48rem;
+  color: var(--brand-charcoal);
+  font-size: 0.8125rem;
+}
+
 .scene {
   position: relative;
   isolation: isolate;
@@ -91,16 +97,6 @@
   mix-blend-mode: screen;
 }
 
-.architectureLit {
-  opacity: 0;
-  filter: brightness(1.12) sepia(0.2);
-}
-
-.impact[data-entered='true'] .architectureLit {
-  animation: architecture-light var(--dur-impact-light) var(--ease-out) var(--impact-light-delay)
-    both;
-}
-
 .sentence {
   max-width: 42rem;
   min-height: 1.8em;
@@ -132,15 +128,6 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes architecture-light {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 0.56;
   }
 }
 
@@ -213,7 +200,6 @@
   .countValue,
   .landscape,
   .architecture,
-  .architectureLit,
   .sentence {
     animation: none !important;
     opacity: 1;

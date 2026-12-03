@@ -1,1 +1,28 @@
-.authPanel h1{margin-bottom:8px}.form{display:grid;gap:16px;margin-top:24px}.form>label{display:grid;gap:6px;font-weight:500}.form input:not([type=radio]),.form select,.form textarea{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--color-input);border-radius:8px;background:var(--color-surface);color:var(--color-text);transition:border-color 160ms ease,box-shadow 160ms ease}.form input[aria-invalid=true]{border-color:var(--color-danger)}.form input:focus-visible,.form select:focus-visible,.form textarea:focus-visible{border-color:var(--brand-charcoal);box-shadow:0 0 0 3px rgb(49 48 44 / 18%)}.form button[type=submit]{min-height:48px;padding:10px 18px;border:1px solid var(--color-primary);border-radius:8px;background:var(--color-primary);color:var(--color-on-primary);font-weight:600;cursor:pointer;transition:opacity 160ms ease,transform 160ms ease}.form button[type=submit]:hover:not(:disabled){opacity:.88}.form button[type=submit]:active:not(:disabled){transform:scale(.99)}.form button:disabled{opacity:.65;cursor:wait}.form :focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}.error{color:var(--color-danger);font-size:.875rem}.hint,.secondary{color:var(--color-text-muted);font-size:.9rem}.roles{display:flex;gap:20px;flex-wrap:wrap;padding:12px;border:1px solid var(--color-border);border-radius:8px}.roles label{display:flex;align-items:center;gap:8px}.passwordToggle{justify-self:start;min-height:36px;padding:4px 8px;border:0;background:transparent;color:var(--color-focus);text-decoration:underline;cursor:pointer}@media(prefers-reduced-motion:reduce){.form input:not([type=radio]),.form select,.form textarea,.form button[type=submit]{transition:none}}
+.authPage { width: min(100%, 520px); padding: clamp(8px, 2vw, 24px); }
+.authPage h1 { font-family: var(--font-display); font-size: clamp(32px, 4vw, 46px); line-height: 1.3; }
+.authKicker { margin-bottom: 8px; color: var(--brand-ochre); font-weight: 600; }
+.authLead { margin-top: 10px; max-width: 48ch; color: var(--color-text-muted); }
+.form { display: grid; gap: 16px; margin-top: 28px; }
+.field { display: grid; gap: 7px; font-size: 14px; font-weight: 500; }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid var(--brand-charcoal); border-radius: 8px; background: var(--brand-ivory); color: var(--brand-charcoal); font: inherit; }
+.field input:focus-visible, .field select:focus-visible { outline: 3px solid var(--brand-charcoal); outline-offset: 2px; }
+.field input[aria-invalid='true'] { border-width: 2px; }
+.accountTypes { display: grid; gap: 10px; padding: 0; border: 0; }
+.accountTypes legend { margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.accountType, .accountTypeSelected { display: flex; min-height: 70px; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--brand-charcoal); border-radius: 8px; cursor: pointer; }
+.accountType { background: transparent; }
+.accountTypeSelected { background: var(--brand-olive); }
+.accountType input { width: 18px; height: 18px; accent-color: var(--brand-charcoal); }
+.accountType span, .accountTypeSelected span { display: grid; gap: 2px; }
+.accountType small, .accountTypeSelected small { color: rgb(49 48 44 / 82%); font-size: 13px; font-weight: 400; }
+.submit { min-height: 50px; margin-top: 4px; padding: 12px 18px; border: 1px solid var(--brand-charcoal); border-radius: 8px; background: var(--brand-charcoal); color: var(--brand-ivory); font: inherit; font-weight: 600; cursor: pointer; transition: transform 150ms var(--ease-out), background-color 150ms ease, opacity 150ms ease; }
+.submit:hover:not(:disabled) { background: var(--brand-ochre); }
+.submit:active:not(:disabled) { transform: scale(.98); }
+.submit:disabled { opacity: .65; cursor: wait; }
+.error, .formError { color: var(--brand-charcoal); font-size: 13px; }
+.formError { padding: 10px 12px; border: 1px solid var(--brand-charcoal); background: var(--brand-sand); }
+.secondary { margin-top: 18px; color: var(--color-text-muted); font-size: 14px; }
+.secondary a, .inlineLink, .passwordToggle { color: var(--brand-charcoal); font-weight: 600; text-underline-offset: 4px; }
+.passwordToggle { justify-self: start; min-height: 36px; padding: 2px 0; border: 0; background: transparent; font: inherit; cursor: pointer; }
+.passwordToggle:focus-visible, .submit:focus-visible { outline: 3px solid var(--brand-charcoal); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .submit { transition: none; } }
