@@ -31,6 +31,25 @@ export class HttpError extends Error {
   }
 }
 
+/** One invalid field: `path` is where it is in the request, e.g. `body.email`. */
+export interface ValidationIssue {
+  path: string;
+  message: string;
+}
+
+/**
+ * 400 VALIDATION_ERROR with field-level details. The validate middleware throws it for schema
+ * failures; services use it for rules that need stored data as well as the request.
+ */
+export function validationError(issues: ValidationIssue[]): HttpError {
+  return new HttpError(
+    400,
+    'VALIDATION_ERROR',
+    'البيانات المدخلة غير صحيحة. راجع الحقول المحددة.',
+    issues,
+  );
+}
+
 export function sendData<T>(res: Response, data: T, status = 200): void {
   const body: ApiSuccess<T> = { data };
   res.status(status).json(body);

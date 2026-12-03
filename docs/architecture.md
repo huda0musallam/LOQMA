@@ -6,7 +6,7 @@
 Browser ──► Next.js (frontend/, port 3000)           pages, layouts, rendering, UI state
    │
    └──────► Express API (backend/, port 4000, /api)  endpoints, validation, business rules,
-                 │                                    auth (planned), all database access
+                 │                                    authentication, all database access
                  └──► Prisma ──► PostgreSQL
 ```
 
@@ -62,7 +62,11 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
   English (for programs); the `message` is Arabic (shown to users).
 - Anything else becomes a generic `500 INTERNAL_ERROR`; details are only logged.
 - Codes in use: `VALIDATION_ERROR`, `BAD_REQUEST`, `PAYLOAD_TOO_LARGE`, `NOT_FOUND`,
-  `CSRF_REJECTED`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
+  `CSRF_REJECTED`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`, and from
+  authentication `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `FORBIDDEN`,
+  from organization review `ORGANIZATION_NOT_FOUND`, `INVALID_ORGANIZATION_STATUS`, and from
+  donations `DONATION_NOT_FOUND`, `INVALID_DONATION_STATUS`, `QUANTITY_BELOW_RESERVED`,
+  `ORGANIZATION_NOT_APPROVED`, `IMAGE_NOT_FOUND`, `UNSUPPORTED_IMAGE_TYPE`.
 - Built-in Zod messages use the Arabic locale (`z.config(z.locales.ar())` in `app.ts`); give
   important fields explicit Arabic messages. Reusable helpers live in `lib/schemas.ts`
   (`idParamSchema`, `paginationShape`, `toSkipTake`, `requiredText`, `optionalText`).
@@ -73,7 +77,7 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
 - `originCheck`: POST/PUT/PATCH/DELETE must come from an allowed `Origin` (or `Referer`); requests
   carrying cookies without either are rejected with `403 CSRF_REJECTED`.
 - `rateLimit({ windowMs, max })`: in-memory, per-IP limiter for sensitive routes (login,
-  registration). Not mounted anywhere yet; add it to those routes when they are built.
+  registration). Mounted on `/api/auth/login` and `/api/auth/register`.
 - `runInTransaction(fn)` and `isUniqueViolation(error)` in `db/prisma.ts` for multi-step writes and
   `P2002` handling.
 
@@ -128,22 +132,120 @@ promises to `errorHandler` automatically. Map Prisma's unique-constraint error (
 - **Accessibility:** skip link, landmarks, `aria-current` on the active link, visible
   `:focus-visible`, 44px touch targets, reduced-motion support. Keep these when adding UI.
 
-## Adding authentication (planned, not implemented)
+## Authentication
 
-The approved design (see `CLAUDE.md` §7) is a server-managed session in an `HttpOnly` cookie. It
-belongs to Express:
+Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-managed session in an
+`HttpOnly` cookie. Endpoints and payloads are in [API-CONTRACT.md](API-CONTRACT.md).
 
-1. Store only a hash of the random session token; expire and revoke sessions.
-2. Add user/session models (see [database.md](database.md)); hash passwords with a memory-hard
-   algorithm (Node's built-in `crypto.scrypt`, or Argon2id/bcrypt after agreeing the dependency).
-3. Secrets go in `config/env.ts` with **no default**, never in `NEXT_PUBLIC_*`.
-4. `middleware/authenticate.ts` (who) and `middleware/authorize.ts` (what they may do); check
-   resource ownership in services.
-5. Rate-limit login, registration and password reset with `middleware/rateLimit.ts`.
-6. Cookies across origins: `credentials: 'include'` (client) and `credentials: true` (cors) are
-   already set, and `originCheck` covers CSRF. Choose `SameSite`/`Domain` deliberately: the planned
-   Vercel + Render hosts are different sites, so a shared parent domain is needed for `SameSite=Lax`.
-7. Test allowed and denied paths for every role.
+| File                 | Responsibility                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| `auth.routes.ts`     | `/register`, `/login`, `/logout`, `/me`; rate limits; `Cache-Control: no-store`           |
+| `auth.schemas.ts`    | Zod bodies with Arabic messages (strict objects)                                          |
+| `auth.service.ts`    | Registration, sign-in, sign-out, session lookup, the `AuthUser` response shape            |
+| `auth.repository.ts` | The only Prisma queries for users, organizations (on registration) and sessions           |
+| `auth.session.ts`    | Session token generation and hashing; the `loqma_session` cookie                          |
+| `auth.middleware.ts` | `authenticate`, `optionalAuthenticate`, `requireRole(...)`, `requireApprovedOrganization` |
+| `password.ts`        | Password hashing with Node's built-in `crypto.scrypt`                                     |
+
+- **Session token:** 256 random bits. Only its SHA-256 is stored (`sessions.token_hash`); the raw
+  token exists only in the cookie. Sessions last 7 days, are deleted on logout, and a user's
+  expired sessions are removed at the next sign-in.
+- **Cookie:** `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when Express runs with
+  `NODE_ENV=production`. `SameSite=Lax` means the frontend and the API must share a registrable
+  domain in production (for example `app.` and `api.` subdomains). The planned Vercel + Render
+  hosts are different sites, so this must be settled before deployment.
+- **Passwords:** scrypt with N=2^15, r=8, p=3 and a random salt; the parameters are stored with
+  each hash. Sign-in failures are generic, and an unknown email costs the same hashing work as a
+  wrong password.
+- **Protecting a route:** add `authenticate` from `features/auth/auth.middleware.ts` and read the
+  user with `currentUser(res)`. It lives in the feature (not in `middleware/`) because it needs the
+  session repository and shared middleware never imports from features. Restrict by role with
+  `requireRole('ADMIN')` (or `'RESTAURANT'`, `'BAKERY'`, `'CHARITY'`) after `authenticate`; a
+  wrong role gives `403 FORBIDDEN`. Add `requireApprovedOrganization` after it when the action
+  needs an organization that an admin approved (`403 ORGANIZATION_NOT_APPROVED`). Ownership is
+  checked in services. A public route that shows more to some signed-in users uses
+  `optionalAuthenticate` and `optionalUser(res)` instead.
+- **Users and organizations:** a `MEMBER` user belongs to exactly one organization and an `ADMIN`
+  to none (database CHECK). The API reports a member's `role` as the organization type.
+- **Tests:** `auth.test.ts` drives the endpoints with Supertest against an in-memory repository;
+  `auth.rateLimit.test.ts` covers the limits. The repository itself has no automated test until a
+  dedicated test database exists.
+- **Admin accounts:** there is no public admin registration. Create one with
+  `npm run admin:create -w backend`, with `ADMIN_EMAIL`, `ADMIN_FULL_NAME` and `ADMIN_PASSWORD`
+  (at least 12 characters) set in the environment for that run only. It writes to the database in
+  `backend/.env`. On a host without dev dependencies run the built file instead:
+  `node dist/scripts/createAdmin.js`.
+- **Not built yet:** password reset, and, behind a reverse proxy, the `trust proxy` setting that
+  the per-IP rate limit needs to see the real client address.
+
+## Organization review
+
+Implemented in `backend/src/features/organizations/` and mounted at `/api/admin/organizations`
+(admin only; see [API-CONTRACT.md](API-CONTRACT.md)).
+
+- **State machine** (in `organizations.service.ts`): `PENDING` → `APPROVED` or `REJECTED`;
+  `APPROVED` → `SUSPENDED`; `REJECTED` → `APPROVED`; `SUSPENDED` → `APPROVED`. A reason is required
+  to reject or suspend.
+- **Atomic and concurrency-safe:** inside one transaction the status is changed with a conditional
+  update (`WHERE status = <the status that was read>`) and an `AdminAction` row is inserted. If
+  another admin decided first, no row changes and the request gets
+  `409 INVALID_ORGANIZATION_STATUS`.
+- **Audit:** `admin_actions` rows (who, what, when, reason) are only inserted, never changed. They
+  are returned as the organization's `history`.
+- **Tests:** `organizations.test.ts` covers access control, listing, details and every allowed and
+  refused decision against an in-memory repository. The Prisma queries themselves have no
+  automated test until a dedicated test database exists.
+- **Not built yet:** showing the decision reason to the organization itself, and letting an
+  organization edit its details.
+
+## Donations (food listings)
+
+Implemented in `backend/src/features/listings/` and mounted at `/api/donations` (see
+[API-CONTRACT.md](API-CONTRACT.md)). The code and the database say "listing" (`FoodListing`,
+`food_listings`); the API and the UI say "donation". Reservations are not built yet.
+
+- **Who can do what:** browsing is public. Publishing and editing need a `RESTAURANT` or `BAKERY`
+  member of an `APPROVED` organization; cancelling only needs the owner, so a suspended
+  organization can still withdraw food. Ownership is checked in the service, on the locked row.
+- **Visibility:** the public list and the public detail only return listings of `APPROVED`
+  organizations. The owner and admins still see the others; everyone else gets 404.
+- **Privacy:** the repository never selects the donor's phone or precise address for a listing.
+  Only its name, type, governorate and district are public; the rest belongs to the reservation.
+- **Statuses:** `AVAILABLE` (quantity left to reserve), `RESERVED` (fully reserved), `EXPIRED`,
+  `CANCELLED`, and `COMPLETED` (set by the reservation flow, when it exists).
+- **Quantities:** `totalQuantity` and `availableQuantity` are stored; the reserved quantity is
+  their difference. Editing the total keeps the reserved part and re-derives the status. CHECK
+  constraints in the database keep `0 <= available <= total` whatever the code does.
+- **Concurrency:** edits and cancellation run in a transaction that first locks the row
+  (`listingsRepository.lockForUpdate`, a `SELECT ... FOR UPDATE`), so they never work on stale
+  quantities. Reservations must take the same lock.
+- **Expiry policy:** when `pickupDeadline` passes, an `AVAILABLE` or `RESERVED` listing becomes
+  `EXPIRED`. There is no background job: every donations request first runs one atomic
+  `UPDATE` (`expireOverdue`). The reservation feature must extend this policy to the
+  reservations of an expired listing.
+- **Time rules** (`scheduleIssues` in `listings.schemas.ts`): the deadline is in the future and at
+  most 7 days ahead, the pickup start is before the deadline, the preparation time is not in the
+  future. On edit they are checked on the stored values merged with the changes.
+- **Unknown stays unknown:** `allergens`, `preparedAt` and `storageConditions` are null when the
+  donor did not state them. Nothing fills them in.
+- **Photo** (`CLAUDE.md` §8): one optional photo per listing, sent as the raw body of
+  `PUT /api/donations/:id/image`. The access checks run before the body is read; the body is
+  limited to 2 MB while it is read. `lib/imageType.ts` decides the type from the content of the
+  file (signature and first chunk); the name and the declared `Content-Type` are ignored, and only
+  JPEG, PNG and WebP are accepted. The file is identified, not decoded or re-encoded.
+- **Photo storage:** the bytes are in `food_images`, behind the `ImageStore` interface
+  (`listingImages.repository.ts`), so a move to object storage replaces one implementation.
+  Nothing is written to disk. Listing queries select only `image.updatedAt`, which gives
+  `imageUrl` its `?v=` version; bytes are loaded by `GET /api/donations/:id/image` alone.
+- **Photo serving:** the stored type, `Content-Disposition: inline`, `nosniff` (helmet),
+  `Cache-Control: private, max-age=3600` and `Cross-Origin-Resource-Policy: cross-origin`. The
+  last one overrides helmet, because the frontend is another origin and shows the photo in an
+  `<img>`. A photo is visible to whoever may see its listing.
+- **Tests:** `listings.test.ts` covers access control, search filters, publishing, editing,
+  cancelling, expiry and the photo against an in-memory repository; `imageType.test.ts` covers
+  type detection. The Prisma queries, the row lock and
+  the CHECK constraints were verified by hand on the development database; they have no
+  automated test until a dedicated test database exists.
 
 ## Splitting work across the team
 

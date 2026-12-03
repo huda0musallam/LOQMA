@@ -6,31 +6,30 @@
 
 ## Project Status
 
-**Stage:** Project foundation (starter architecture). **No business features are implemented yet.**  
+**Stage:** MVP features in active development.
 **Initial target market:** Syria  
 **Primary interface language:** Arabic (RTL)
 
-The repository currently provides the technical foundation only: a working Next.js frontend, an
-Express API, Prisma/PostgreSQL configuration, shared tooling, and documentation. The LOQMA features
-described below (accounts, organizations, food listings, reservations, reports, admin tools,
-impact statistics) are **planned** and are built separately by team members as assigned tasks.
+The backend currently provides authentication, organization review and food listings with
+photos. The frontend includes shared layouts, authentication, food discovery, charity pages and
+profile flows. Reservation screens are present, but the reservation API is not yet implemented;
+those screens must not be treated as live backend functionality.
 
 ### Implemented (foundation)
 
-| Area     | What exists                                                                                                                                                                                                                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend  | Express 5 app/server split, Zod-validated env, `validate()` request validation, `{ data }` / `{ error }` envelope, central error handling, request IDs and safe logs, helmet, credentialed CORS allow-list, CSRF origin check, reusable rate limiter, `/api/health` and `/api/health/ready` |
-| Database | Prisma 7 configured for PostgreSQL/Neon (pooled `DATABASE_URL`, direct `DIRECT_URL` for migrations), one shared client, transaction helper. **No models or migrations yet.**                                                                                                                |
-| Frontend | Next.js App Router, Arabic `lang="ar"` / `dir="rtl"` layout, IBM Plex Sans Arabic, Tailwind CSS v4 with the LOQMA design tokens, header/footer, Arabic 404 and error pages, API client, async-state pattern, one foundation page showing the backend connection status                      |
-| Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest (+ Supertest, Testing Library), single `npm run check`                                                                                                                                                                                 |
+| Area     | What exists |
+| -------- | ----------- |
+| Backend  | Express 5, validation and security middleware, `/api/health`, cookie-session authentication under `/api/auth`, admin organization review under `/api/admin/organizations`, food listings and image handling under `/api/donations`. |
+| Database | Prisma 7 / PostgreSQL with organization, user, session, review audit, listing and image models. |
+| Frontend | Next.js App Router, Arabic RTL, shared API client, auth and role guards, food discovery, charity dashboard, profile and shared layouts/components. |
+| Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest, and `npm run check`. |
 
 ### Planned (not implemented)
 
-Authentication and sessions, organization registration and verification, food listings and
-photos, reservations (immediate hold, handover, receipt), reports and moderation, audit log,
-admin dashboard, impact statistics, and every page for these. An unfinished early draft of some
-of this backend code is kept, outside the build, in `archive/business-draft/` (see its README); it
-is reference material, not a source of truth.
+Reservation endpoints and models, reports and moderation, the remaining audit features, admin
+dashboard pages, impact statistics, and restaurant donation management pages remain planned or
+assigned separately. An unfinished early draft of some backend code is kept outside the build in
+`archive/business-draft/`; it is reference material, not a source of truth.
 
 ## Problem
 
@@ -203,8 +202,12 @@ LOQMA/
 │       ├── lib/                     # api/ (the only API client), hooks/ (useAsync)
 │       ├── types/                   # shared TypeScript types (empty for now)
 │       ├── config/site.ts           # app name, description, navigation
-│       └── styles/                  # tokens.css (LOQMA tokens), global.css (Tailwind + @theme)
-├── prisma/schema.prisma             # generator + datasource; no models yet
+| Area     | What exists |
+| -------- | ----------- |
+| Backend  | Express 5, validation and security middleware, `/api/health`, cookie-session authentication under `/api/auth`, admin organization review under `/api/admin/organizations`, food listings and image handling under `/api/donations`. |
+| Database | Prisma 7 / PostgreSQL with organization, user, session, review audit, listing and image models. |
+| Frontend | Next.js App Router, Arabic RTL, shared API client, auth and role guards, food discovery, charity dashboard, profile and shared layouts/components. |
+| Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest, and `npm run check`. |
 ├── prisma.config.ts                 # Prisma 7 config: schema, migrations path, CLI connection URL
 ├── docs/                            # architecture, API contract, database, deployment
 ├── archive/business-draft/          # untracked early draft of business code, outside the build
@@ -324,14 +327,14 @@ Do not report a check as passing unless it has actually been run and verified.
 
 ## Documentation
 
-| Document                                     | Contents                                               |
-| -------------------------------------------- | ------------------------------------------------------ |
-| [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions               |
-| [AGENTS.md](AGENTS.md)                       | Condensed rules for AI coding agents                   |
-| [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security |
-| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health only for now) |
-| [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions          |
-| [docs/deployment.md](docs/deployment.md)     | Settings each part needs when it is deployed           |
+| Document                                     | Contents                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------- |
+| [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions                                        |
+| [AGENTS.md](AGENTS.md)                       | Condensed rules for AI coding agents                                            |
+| [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security                          |
+| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health, auth, organization review, donations) |
+| [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions                                   |
+| [docs/deployment.md](docs/deployment.md)     | Settings each part needs when it is deployed                                    |
 
 Keep documentation consistent with the implementation. Requirements documents (SRS, design) can
 be added under `docs/` when they are written; do not create duplicates of existing documents.

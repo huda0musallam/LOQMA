@@ -1,0 +1,179 @@
+import { getPrisma, type Tx } from '../../db/prisma.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import type { FoodCategory, Governorate, ListingStatus } from '../../generated/prisma/enums.js';
+
+// The public part of the donor. Its phone and precise address are deliberately not selected:
+// they are shared with the reservation parties only.
+const donorSelect = {
+  id: true,
+  name: true,
+  type: true,
+  governorate: true,
+  district: true,
+} satisfies Prisma.OrganizationSelect;
+
+const summarySelect = {
+  id: true,
+  title: true,
+  description: true,
+  category: true,
+  status: true,
+  totalQuantity: true,
+  availableQuantity: true,
+  quantityUnit: true,
+  servings: true,
+  pickupStartAt: true,
+  pickupDeadline: true,
+  createdAt: true,
+  organization: { select: donorSelect },
+  // Only whether a photo exists and when it changed. The bytes are never loaded with a listing.
+  image: { select: { updatedAt: true } },
+} satisfies Prisma.FoodListingSelect;
+
+const detailSelect = {
+  ...summarySelect,
+  ingredients: true,
+  allergens: true,
+  preparedAt: true,
+  storageConditions: true,
+  updatedAt: true,
+  // The status decides who may see the listing; it is not part of the response.
+  organization: { select: { ...donorSelect, status: true } },
+} satisfies Prisma.FoodListingSelect;
+
+const lockedSelect = {
+  id: true,
+  organizationId: true,
+  status: true,
+  totalQuantity: true,
+  availableQuantity: true,
+  pickupStartAt: true,
+  pickupDeadline: true,
+  preparedAt: true,
+} satisfies Prisma.FoodListingSelect;
+
+export type ListingSummaryRecord = Prisma.FoodListingGetPayload<{ select: typeof summarySelect }>;
+export type ListingDetailRecord = Prisma.FoodListingGetPayload<{ select: typeof detailSelect }>;
+
+/** What a donor states when publishing, plus the starting available quantity. */
+export type NewListing = Pick<
+  Prisma.FoodListingUncheckedCreateInput,
+  | 'title'
+  | 'description'
+  | 'category'
+  | 'totalQuantity'
+  | 'availableQuantity'
+  | 'quantityUnit'
+  | 'servings'
+  | 'ingredients'
+  | 'allergens'
+  | 'preparedAt'
+  | 'storageConditions'
+  | 'pickupStartAt'
+  | 'pickupDeadline'
+>;
+
+/** The columns the service may change after publishing. */
+export type ListingChanges = Partial<NewListing> & { status?: ListingStatus };
+
+const OPEN_STATUSES: ListingStatus[] = ['AVAILABLE', 'RESERVED'];
+
+async function page(
+  where: Prisma.FoodListingWhereInput,
+  orderBy: Prisma.FoodListingOrderByWithRelationInput[],
+  skip: number,
+  take: number,
+) {
+  const [items, total] = await Promise.all([
+    getPrisma().foodListing.findMany({ where, select: summarySelect, orderBy, skip, take }),
+    getPrisma().foodListing.count({ where }),
+  ]);
+  return { items, total };
+}
+
+export const listingsRepository = {
+  /**
+   * Expiry policy: an open listing whose pickup deadline passed becomes EXPIRED. One atomic
+   * statement, safe to run from concurrent requests. Returns the number of listings expired.
+   */
+  expireOverdue: async (now: Date): Promise<number> => {
+    const { count } = await getPrisma().foodListing.updateMany({
+      where: { status: { in: OPEN_STATUSES }, pickupDeadline: { lte: now } },
+      data: { status: 'EXPIRED' },
+    });
+    return count;
+  },
+
+  /** Public search: listings of approved organizations only, soonest pickup deadline first. */
+  search: (filters: {
+    status: ListingStatus;
+    search?: string | undefined;
+    category?: FoodCategory | undefined;
+    governorate?: Governorate | undefined;
+    district?: string | undefined;
+    minQuantity?: number | undefined;
+    skip: number;
+    take: number;
+  }) => {
+    const where: Prisma.FoodListingWhereInput = {
+      status: filters.status,
+      organization: {
+        status: 'APPROVED',
+        ...(filters.governorate ? { governorate: filters.governorate } : {}),
+        ...(filters.district
+          ? { district: { contains: filters.district, mode: 'insensitive' } }
+          : {}),
+      },
+      ...(filters.category ? { category: filters.category } : {}),
+      ...(filters.minQuantity === undefined
+        ? {}
+        : { availableQuantity: { gte: filters.minQuantity } }),
+      ...(filters.search
+        ? {
+            OR: [
+              { title: { contains: filters.search, mode: 'insensitive' } },
+              { description: { contains: filters.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+    return page(where, [{ pickupDeadline: 'asc' }, { id: 'asc' }], filters.skip, filters.take);
+  },
+
+  /** One organization's listings in every status, newest first. */
+  listForOrganization: (filters: {
+    organizationId: string;
+    status?: ListingStatus | undefined;
+    skip: number;
+    take: number;
+  }) =>
+    page(
+      {
+        organizationId: filters.organizationId,
+        ...(filters.status ? { status: filters.status } : {}),
+      },
+      [{ createdAt: 'desc' }, { id: 'asc' }],
+      filters.skip,
+      filters.take,
+    ),
+
+  findDetail: (id: string) =>
+    getPrisma().foodListing.findUnique({ where: { id }, select: detailSelect }),
+
+  create: (organizationId: string, data: NewListing) =>
+    getPrisma().foodListing.create({ data: { ...data, organizationId }, select: { id: true } }),
+
+  /**
+   * Locks the listing's row until the transaction ends and returns its current values, so that
+   * a change to its quantities or status never runs on stale data. Prisma has no
+   * SELECT ... FOR UPDATE, so a raw statement takes the lock and a normal query reads the row.
+   */
+  lockForUpdate: async (tx: Tx, id: string) => {
+    await tx.$queryRaw`SELECT 1 FROM "food_listings" WHERE "id" = ${id}::uuid FOR UPDATE`;
+    return tx.foodListing.findUnique({ where: { id }, select: lockedSelect });
+  },
+
+  update: async (tx: Tx, id: string, changes: ListingChanges): Promise<void> => {
+    await tx.foodListing.update({ where: { id }, data: changes, select: { id: true } });
+  },
+};
