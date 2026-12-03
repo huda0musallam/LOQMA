@@ -12,6 +12,15 @@ export type User = z.infer<typeof userSchema>;
 export type Role = z.infer<typeof roleSchema>;
 export type OrganizationStatus = z.infer<typeof organizationStatusSchema>;
 
+export function normalizeSyrianPhone(phone:string):string {
+  const digits=phone.replace(/[٠-٩]/g,digit=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace(/[\s()-]/g,'');
+  if(digits.startsWith('+963'))return digits;
+  if(digits.startsWith('00963'))return `+${digits.slice(2)}`;
+  if(digits.startsWith('963'))return `+${digits}`;
+  if(digits.startsWith('0'))return `+963${digits.slice(1)}`;
+  return digits;
+}
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'أدخل الاسم الكامل (حرفان على الأقل)').max(100, 'يجب ألا يتجاوز الاسم ١٠٠ حرف'),
   organizationName: z.string().trim().min(2, 'أدخل اسم الجهة (حرفان على الأقل)').max(150, 'يجب ألا يتجاوز الاسم ١٥٠ حرفاً'),
