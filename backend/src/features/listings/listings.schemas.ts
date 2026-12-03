@@ -145,6 +145,28 @@ export const searchDonationsQuerySchema = z.object({
 
 export type SearchDonationsQuery = z.output<typeof searchDonationsQuerySchema>;
 
+// Admin list: every organization and every status, so there is no default status.
+export const adminDonationsQuerySchema = z.object({
+  ...paginationShape,
+  status: z.enum(ListingStatus, { error: 'حالة التبرع غير صالحة.' }).optional(),
+  organizationId: z.uuid({ error: 'معرّف المنظمة غير صالح.' }).optional(),
+  search: textFilter(100),
+});
+
+export type AdminDonationsQuery = z.output<typeof adminDonationsQuerySchema>;
+
+const MIN_REASON_LENGTH = 5;
+
+// The reason is required: it is the audit record and what the donor is told.
+export const removeDonationSchema = z.strictObject({
+  reason: requiredText('سبب الإزالة', 500).min(
+    MIN_REASON_LENGTH,
+    `سبب الإزالة يجب ألا يقل عن ${MIN_REASON_LENGTH} أحرف.`,
+  ),
+});
+
+export type RemoveDonationInput = z.output<typeof removeDonationSchema>;
+
 export const myDonationsQuerySchema = z.object({
   ...paginationShape,
   status: z.enum(ListingStatus, { error: 'حالة التبرع غير صالحة.' }).optional(),

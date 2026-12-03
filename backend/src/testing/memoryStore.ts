@@ -98,6 +98,15 @@ export interface StoredReport {
   createdAt: Date;
 }
 
+/** The audit record of an admin's removal of a listing. */
+export interface StoredRemoval {
+  listingId: string;
+  adminId: string;
+  organizationId: string;
+  reason: string;
+  createdAt: Date;
+}
+
 /** A transaction of the fake: it remembers which listing rows it locked. */
 export interface FakeTx {
   lockedListings: Set<string>;
@@ -177,6 +186,7 @@ export const store = {
   images: [] as StoredImage[],
   reservations: [] as StoredReservation[],
   reports: [] as StoredReport[],
+  removals: [] as StoredRemoval[],
 };
 
 function organization(
@@ -237,6 +247,7 @@ export function resetStore(): void {
   store.images = [];
   store.reservations = [];
   store.reports = [];
+  store.removals = [];
 }
 
 export function inHours(hours: number): Date {
@@ -437,6 +448,35 @@ export const listingsRepositoryFake = {
     };
   },
 
+  /** Every listing, of every organization and in every status, newest first. */
+  listForAdmin: async (filters: {
+    status?: string;
+    organizationId?: string;
+    search?: string;
+    skip: number;
+    take: number;
+  }) => {
+    const matching = store.listings
+      .filter(
+        (listing) =>
+          (!filters.status || listing.status === filters.status) &&
+          (!filters.organizationId || listing.organizationId === filters.organizationId) &&
+          (!filters.search ||
+            listing.title.includes(filters.search) ||
+            (listing.description ?? '').includes(filters.search)),
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    return {
+      items: matching.slice(filters.skip, filters.skip + filters.take).map((listing) => {
+        const row = toSummaryRow(listing);
+        // Like the real query: the admin list also selects the status of the organization.
+        const organization = { ...row.organization, status: organizationOf(listing).status };
+        return { ...row, organization };
+      }),
+      total: matching.length,
+    };
+  },
+
   findDetail: async (id: string) => {
     const listing = store.listings.find((candidate) => candidate.id === id);
     if (!listing) return null;
@@ -495,6 +535,16 @@ export const listingsRepositoryFake = {
   update: async (tx: FakeTx, id: string, data: Partial<StoredListing>) => {
     requireLock(tx, id);
     Object.assign(stored(id), data, { updatedAt: new Date() });
+  },
+
+  recordRemoval: async (tx: FakeTx, removal: Omit<StoredRemoval, 'createdAt'>) => {
+    requireLock(tx, removal.listingId);
+    store.removals.push({ ...removal, createdAt: new Date() });
+  },
+
+  findRemoval: async (listingId: string) => {
+    const removal = store.removals.find((candidate) => candidate.listingId === listingId);
+    return removal ? { reason: removal.reason, createdAt: removal.createdAt } : null;
   },
 };
 
@@ -657,6 +707,7 @@ export const reservationsRepositoryFake = {
   list: async (filters: {
     charityOrganizationId?: string;
     donorOrganizationId?: string;
+    partyOrganizationId?: string;
     status?: string;
     listingId?: string;
     skip: number;
@@ -665,6 +716,9 @@ export const reservationsRepositoryFake = {
     const matching = store.reservations
       .filter(
         (reservation) =>
+          (!filters.partyOrganizationId ||
+            reservation.organizationId === filters.partyOrganizationId ||
+            stored(reservation.listingId).organizationId === filters.partyOrganizationId) &&
           (!filters.charityOrganizationId ||
             reservation.organizationId === filters.charityOrganizationId) &&
           (!filters.donorOrganizationId ||

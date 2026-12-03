@@ -50,7 +50,12 @@ export async function getDetail(id: string) {
   if (!record) throw notFound();
 
   const { adminActions, ...organization } = record;
-  return { ...present(organization), history: adminActions };
+  // The API calls a listing a donation.
+  const history = adminActions.map(({ listingId, ...action }) => ({
+    ...action,
+    donationId: listingId,
+  }));
+  return { ...present(organization), history };
 }
 
 /** Applies an admin's review decision and records it; both happen or neither does. */

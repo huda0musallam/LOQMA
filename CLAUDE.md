@@ -2,9 +2,9 @@
 
 Project-specific instructions for building and maintaining LOQMA. Read this file before making changes. Read `README.md` for the project overview and setup guidance.
 
-## Current Stage: Project Foundation Only
+## Current Stage: Foundation and Implemented MVP APIs
 
-The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions; models `Organization`, `User`, `Session`), organization review by admins (`/api/admin/organizations`, the create-admin script; model `AdminAction`), and food listings with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry, photo upload; models `FoodListing`, `FoodImage`). **Not implemented:** reservations, reports, impact, audit and the remaining admin features, their database models, and their pages.
+The repository includes the Express/Next.js/Prisma infrastructure, Arabic RTL layout, shared API client, health endpoints, cookie-based authentication with profile completion, organization review, donations and photos, reservations with donor handover and charity receipt confirmation, today's public impact, reports, and admin oversight of organizations, donations, and reservations. The frontend includes public discovery and impact pages, authentication, role-protected dashboards, donation management, charity reservations, and profile completion. Remaining admin pages and broader impact analytics are not implemented.
 
 - Do not implement a business feature unless the current task explicitly assigns it. Sections 7–12 describe approved requirements and decisions for when those features are assigned; they are not a request to build them.
 - Do not add Prisma models or migrations outside an assigned feature.

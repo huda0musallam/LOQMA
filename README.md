@@ -11,21 +11,22 @@
 **Primary interface language:** Arabic (RTL)
 
 The backend provides two-step authentication and profile completion, organization review,
-donations and photos, reservations, today's public impact, and reports. The frontend includes
-shared layouts, authentication, food discovery, charity reservations, dashboards and profile flows.
+donations and photos, reservations, today's public impact, reports, and admin oversight of
+donations and reservations. The frontend includes the Levantine public experience, shared layouts,
+authentication, donation management, food discovery, charity reservations, dashboards, and profile flows.
 
 ### Implemented (foundation)
 
 | Area     | What exists |
 | -------- | ----------- |
-| Backend  | Express 5, validation and security middleware, cookie-session auth/profile under `/api/auth`, admin organization review, donations and images, reservations, today's impact, and reports. |
-| Database | Prisma 7 / PostgreSQL with organization, user, session, review audit, listings, images, reservations and reports. |
-| Frontend | Next.js App Router, Arabic RTL, shared API client, auth and role guards, food discovery, charity dashboard, profile and shared layouts/components. |
+| Backend  | Express 5, validation and security middleware, cookie-session auth/profile under `/api/auth`, organization review, donation and image APIs, reservations, today's impact, reports, and admin oversight. |
+| Database | Prisma 7 / PostgreSQL with organizations, users, sessions, review/admin audit, listings, images, reservations and reports. |
+| Frontend | Next.js App Router, Arabic RTL, shared API client and proxy, auth and role guards, public pages, donor donation management, food discovery, charity dashboards/reservations, and profile completion. |
 | Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest, and `npm run check`. |
 
 ### Planned (not implemented)
 
-Admin moderation pages and restaurant donation management pages remain assigned separately. An
+Admin moderation pages and expanded impact analytics remain unimplemented. An
 unfinished early draft of some backend code is kept outside the build in
 `archive/business-draft/`; it is reference material, not a source of truth.
 

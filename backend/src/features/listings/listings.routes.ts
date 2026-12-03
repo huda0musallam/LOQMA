@@ -13,8 +13,10 @@ import {
   requireRole,
 } from '../auth/auth.middleware.js';
 import {
+  adminDonationsQuerySchema,
   createDonationSchema,
   myDonationsQuerySchema,
+  removeDonationSchema,
   searchDonationsQuerySchema,
   updateDonationSchema,
 } from './listings.schemas.js';
@@ -147,5 +149,27 @@ donationsRouter.delete(
   async (req, res) => {
     await listingsService.removeImage(currentUser(res), req.params.id);
     res.status(204).end();
+  },
+);
+
+// ── Admin oversight ──────────────────────────────────────────────────────────────────────
+
+/**
+ * Admin oversight of donations, mounted at /api/admin/donations. Admin only. One donation is
+ * read through GET /api/donations/:id, which shows everything to admins.
+ */
+export const adminDonationsRouter = Router();
+
+adminDonationsRouter.use(noStore, authenticate, requireRole('ADMIN'));
+
+adminDonationsRouter.get('/', validate({ query: adminDonationsQuerySchema }), async (req, res) => {
+  sendData(res, await listingsService.listForAdmin(req.query));
+});
+
+adminDonationsRouter.patch(
+  '/:id/remove',
+  validate({ params: idParamSchema, body: removeDonationSchema }),
+  async (req, res) => {
+    sendData(res, await listingsService.remove(currentUser(res), req.params.id, req.body));
   },
 );

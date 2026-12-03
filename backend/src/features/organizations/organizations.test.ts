@@ -23,6 +23,7 @@ interface StoredAction {
   type: string;
   adminId: string;
   organizationId: string;
+  listingId?: string | null;
   reason: string | null;
   createdAt: Date;
 }
@@ -70,10 +71,11 @@ vi.mock('./organizations.repository.js', () => ({
       const adminActions = store.actions
         .filter((action) => action.organizationId === id)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-        .map(({ id: actionId, type, reason, createdAt }) => ({
+        .map(({ id: actionId, type, reason, listingId, createdAt }) => ({
           id: actionId,
           type,
           reason,
+          listingId: listingId ?? null,
           createdAt,
           admin: { id: store.admin.id, fullName: store.admin.fullName },
         }));
@@ -341,11 +343,42 @@ describe('GET /api/admin/organizations/:id', () => {
           id: expect.any(String),
           type: 'ORGANIZATION_REJECTED',
           reason: 'البيانات غير مكتملة.',
+          donationId: null,
           createdAt: '2026-12-02T09:00:00.000Z',
           admin: { id: store.admin.id, fullName: 'مدير المنصة' },
         },
       ],
     });
+  });
+
+  it('shows a donation an admin removed in the history, with its id', async () => {
+    const organization = seedOrganization({ status: 'APPROVED' });
+    const donationId = 'c0ffee00-1111-4222-8333-444455556666';
+    store.actions.push({
+      id: crypto.randomUUID(),
+      type: 'DONATION_REMOVED',
+      adminId: store.admin.id,
+      organizationId: organization.id,
+      listingId: donationId,
+      reason: 'وصف مضلل للطعام.',
+      createdAt: new Date('2026-12-02T11:00:00.000Z'),
+    });
+
+    const response = await request(app)
+      .get(`/api/admin/organizations/${organization.id}`)
+      .set('Cookie', ADMIN_COOKIE);
+
+    expect(response.body.data.history).toEqual([
+      {
+        id: expect.any(String),
+        type: 'DONATION_REMOVED',
+        reason: 'وصف مضلل للطعام.',
+        donationId,
+        createdAt: '2026-12-02T11:00:00.000Z',
+        admin: { id: store.admin.id, fullName: 'مدير المنصة' },
+      },
+    ]);
+    expect(response.body.data.history[0]).not.toHaveProperty('listingId');
   });
 
   it('returns 404 for an organization that does not exist', async () => {

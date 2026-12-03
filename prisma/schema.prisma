@@ -145,24 +145,32 @@ enum AdminActionType {
   ORGANIZATION_APPROVED
   ORGANIZATION_REJECTED
   ORGANIZATION_SUSPENDED
+  /// An admin removed a food listing ("donation" in the API). Has a listing and a reason.
+  DONATION_REMOVED
 
   @@map("admin_action_type")
 }
 
-/// Audit record of an administrator's decision. Rows are only inserted, never updated or
-/// deleted, so there is no updatedAt.
+/// Audit record of an administrator's decision about an organization or about one of its
+/// listings. Rows are only inserted, never updated or deleted, so there is no updatedAt.
 model AdminAction {
   id             String          @id @default(uuid()) @db.Uuid
   type           AdminActionType
   adminId        String          @map("admin_id") @db.Uuid
+  /// The organization the decision is about; for a removed listing, its donor.
   organizationId String          @map("organization_id") @db.Uuid
+  /// Set for DONATION_REMOVED only (CHECK in the migration).
+  listingId      String?         @map("listing_id") @db.Uuid
   reason         String?         @db.VarChar(500)
   createdAt      DateTime        @default(now()) @map("created_at")
 
   admin        User         @relation(fields: [adminId], references: [id], onDelete: Restrict)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  listing      FoodListing? @relation(fields: [listingId], references: [id], onDelete: Restrict)
 
   @@index([organizationId, createdAt])
+  // Why a listing was removed.
+  @@index([listingId])
   @@map("admin_actions")
 }
 
@@ -232,6 +240,7 @@ model FoodListing {
   image        FoodImage?
   reservations PickupReservation[]
   reports      Report[]
+  adminActions AdminAction[]
 
   @@index([status, pickupDeadline])
   @@index([organizationId, createdAt])
@@ -290,7 +299,8 @@ model PickupReservation {
   /// The charity user who confirmed the receipt.
   completedById    String?           @map("completed_by_id") @db.Uuid
   cancelledAt      DateTime?         @map("cancelled_at")
-  /// The charity user who cancelled, or the donor user who cancelled the whole listing.
+  /// The charity user who cancelled, or the donor user who cancelled the whole listing, or the
+  /// admin who removed it.
   cancelledById    String?           @map("cancelled_by_id") @db.Uuid
   /// Set by the system when the pickup deadline passed without a handover.
   expiredAt        DateTime?         @map("expired_at")

@@ -7,6 +7,7 @@ import { listingsRepository } from '../listings/listings.repository.js';
 import { donationNotFound, imageUrlOf } from '../listings/listings.service.js';
 import { type ReservationRecord, reservationsRepository } from './reservations.repository.js';
 import type {
+  AdminReservationsQuery,
   ConfirmReceiptInput,
   CreateReservationInput,
   MyReservationsQuery,
@@ -87,6 +88,19 @@ export async function listMine(user: AuthUser, query: MyReservationsQuery) {
 
   const { items, total } = await reservationsRepository.list({
     ...party,
+    status: query.status,
+    listingId: query.donationId,
+    ...toSkipTake(query.page, query.pageSize),
+  });
+  return { items: items.map(present), page: query.page, pageSize: query.pageSize, total };
+}
+
+/** Every reservation, for admins. They only read: a reservation changes through its parties. */
+export async function listForAdmin(query: AdminReservationsQuery) {
+  await expireOverdue(new Date());
+
+  const { items, total } = await reservationsRepository.list({
+    partyOrganizationId: query.organizationId,
     status: query.status,
     listingId: query.donationId,
     ...toSkipTake(query.page, query.pageSize),

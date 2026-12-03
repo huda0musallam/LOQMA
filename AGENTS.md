@@ -4,13 +4,14 @@ Instructions for AI coding agents working in this repository. [`CLAUDE.md`](CLAU
 authoritative, detailed version of these rules; if the two ever differ, follow `CLAUDE.md` and
 update this file. Read [`README.md`](README.md) for the project overview and setup.
 
-## Current stage: project foundation only
+## Current stage: foundation and first backend features
 
 LOQMA is an Arabic-first platform that coordinates surplus-food donations from restaurants and
 bakeries to charities, initially in Syria. It coordinates listings, reservations, pickup and
 receipt records; it never inspects or certifies food safety.
 
-The repository is a **technical foundation**. Implemented: Express/Next.js/Prisma infrastructure,
+The repository is a **technical foundation with its first backend features** (API only; no
+pages for them yet). Implemented: Express/Next.js/Prisma infrastructure,
 the Arabic RTL layout, the API client, shared middleware, `/api/health`, and backend
 authentication (`/api/auth`: registration in two steps (sign-up, then profile completion),
 sign-in, sign-out, sessions;
@@ -20,10 +21,11 @@ with their photo (`/api/donations`: public browsing, publishing, editing, cancel
 photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`:
 immediate hold, cancellation, handover, receipt confirmation, expiry; model
 `PickupReservation`), today's public impact (`/api/impact/today`: quantities confirmed as
-received, per unit), and reports (`/api/reports`, `/api/admin/reports`: about a donation or a
-reservation, decided by admins; model `Report`). **Not implemented:** the other impact
-statistics and dashboards, a general audit log, the remaining admin features (moderating
-single donations), their database models and their pages.
+received, per unit), reports (`/api/reports`, `/api/admin/reports`: about a donation or a
+reservation, decided by admins; model `Report`), and admin oversight (`/api/admin/donations`,
+`/api/admin/reservations`: all donations and reservations, removing a donation with a
+recorded reason). **Not implemented:** the other impact statistics and dashboards, a general
+audit log, their database models, and the pages of all these features.
 
 - Do not implement a business feature unless the current task explicitly assigns it. The
   requirements in `CLAUDE.md` §7–12 describe approved decisions for when a feature is assigned.
