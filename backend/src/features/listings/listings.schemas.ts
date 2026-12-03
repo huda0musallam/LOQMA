@@ -6,9 +6,8 @@ import {
   QuantityUnit,
 } from '../../generated/prisma/enums.js';
 import { optionalText, paginationShape, requiredText } from '../../lib/schemas.js';
+import { endOfSyrianDay } from '../../lib/syriaTime.js';
 
-const MAX_PICKUP_WINDOW_DAYS = 7;
-const MAX_PICKUP_WINDOW_MS = MAX_PICKUP_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 /** A donor's clock may run slightly ahead of the server's. */
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -76,7 +75,8 @@ export interface ScheduleIssue {
 
 /**
  * The time rules of a donation. Used when publishing (by the schema below) and when editing
- * (by the service, on the stored values merged with the changes).
+ * (by the service, on the stored values merged with the changes). Surplus food is collected on
+ * the day it is offered, so the latest deadline is the midnight that ends the day in Syria.
  */
 export function scheduleIssues(schedule: Schedule, now: Date): ScheduleIssue[] {
   const issues: ScheduleIssue[] = [];
@@ -87,10 +87,11 @@ export function scheduleIssues(schedule: Schedule, now: Date): ScheduleIssue[] {
       field: 'pickupDeadline',
       message: 'آخر موعد للاستلام يجب أن يكون في المستقبل.',
     });
-  } else if (deadline > now.getTime() + MAX_PICKUP_WINDOW_MS) {
+  } else if (deadline > endOfSyrianDay(now).getTime()) {
     issues.push({
       field: 'pickupDeadline',
-      message: `آخر موعد للاستلام يجب أن يكون خلال ${MAX_PICKUP_WINDOW_DAYS} أيام.`,
+      message:
+        'آخر موعد للاستلام يجب ألا يتجاوز الساعة 12 منتصف الليل من اليوم نفسه (بتوقيت سوريا).',
     });
   }
   if (schedule.pickupStartAt && schedule.pickupStartAt.getTime() >= deadline) {

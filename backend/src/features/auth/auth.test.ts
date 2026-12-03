@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import request, { type Response } from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
-import { adminAccountSchema } from './auth.schemas.js';
+import { adminAccountSchema, registerSchema } from './auth.schemas.js';
 import { createAdmin } from './auth.service.js';
 import { hashPassword, verifyPassword } from './password.js';
 
@@ -11,12 +11,13 @@ interface StoredOrganization {
   type: string;
   name: string;
   status: string;
-  phone: string;
-  governorate: string;
-  district: string;
+  phone: string | null;
+  governorate: string | null;
+  district: string | null;
   neighborhood: string | null;
-  address: string;
+  address: string | null;
   buildingDetails: string | null;
+  profileCompletedAt: Date | null;
 }
 
 interface StoredUser {
@@ -36,21 +37,35 @@ interface StoredSession {
 }
 
 // Tests never touch a real database: the repository is replaced by this in-memory store, which
-// keeps the one database rule the service relies on (unique emails, reported as Prisma's P2002).
+// keeps the database rules the service relies on: unique emails (reported as Prisma's P2002),
+// and a profile that is only saved while its organization is still PENDING.
 const store = vi.hoisted(() => ({
   users: [] as StoredUser[],
   sessions: [] as StoredSession[],
+  /** When set, an admin decision with this status lands just before the profile is saved. */
+  reviewedMeanwhile: null as string | null,
 }));
 
 vi.mock('./auth.repository.js', () => ({
   authRepository: {
     findUserByEmail: async (email: string) =>
       store.users.find((user) => user.email === email) ?? null,
+    findUserById: async (id: string) => store.users.find((user) => user.id === id) ?? null,
+    saveProfile: async (organizationId: string, profile: object, completedAt: Date) => {
+      const organization = store.users
+        .map((user) => user.organization)
+        .find((candidate) => candidate?.id === organizationId);
+      if (!organization) return 0;
+      if (store.reviewedMeanwhile) organization.status = store.reviewedMeanwhile;
+      if (organization.status !== 'PENDING') return 0;
+      Object.assign(organization, profile, { profileCompletedAt: completedAt });
+      return 1;
+    },
     createMemberWithOrganization: async (input: {
       email: string;
       passwordHash: string;
       fullName: string;
-      organization: Omit<StoredOrganization, 'id' | 'status'>;
+      organization: { type: string; name: string };
     }) => {
       if (store.users.some((user) => user.email === input.email)) {
         throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
@@ -61,7 +76,18 @@ vi.mock('./auth.repository.js', () => ({
         passwordHash: input.passwordHash,
         fullName: input.fullName,
         role: 'MEMBER',
-        organization: { id: crypto.randomUUID(), status: 'PENDING', ...input.organization },
+        organization: {
+          id: crypto.randomUUID(),
+          status: 'PENDING',
+          phone: null,
+          governorate: null,
+          district: null,
+          neighborhood: null,
+          address: null,
+          buildingDetails: null,
+          profileCompletedAt: null,
+          ...input.organization,
+        },
       };
       store.users.push(user);
       return user;
@@ -109,18 +135,49 @@ const registration = {
   organizationName: 'مطعم الشام',
   email: 'owner@example.com',
   password: PASSWORD,
+  accountType: 'DONOR',
+};
+
+/** The details sent after sign-in to complete the account: what a charity sends. */
+const details = {
   phone: '0944 123 456',
-  role: 'RESTAURANT',
   governorate: 'DAMASCUS',
   district: 'الميدان',
   address: 'شارع الزاهرة، قرب الجامع',
 };
 
+/** What a donor sends: the details and its establishment type. */
+const profile = { establishmentType: 'RESTAURANT', ...details };
+
+/** What registration returns: an account that still has to be completed. */
+const newAccount = {
+  id: expect.any(String),
+  fullName: 'سلمى الأحمد',
+  email: 'owner@example.com',
+  role: 'DONOR',
+  accountType: 'DONOR',
+  profileCompleted: false,
+  organization: {
+    id: expect.any(String),
+    name: 'مطعم الشام',
+    status: 'PENDING',
+    phone: null,
+    governorate: null,
+    district: null,
+    neighborhood: null,
+    address: null,
+    buildingDetails: null,
+  },
+};
+
+/** The same account once its profile is completed as a restaurant. */
 const expectedUser = {
   id: expect.any(String),
   fullName: 'سلمى الأحمد',
   email: 'owner@example.com',
   role: 'RESTAURANT',
+  accountType: 'DONOR',
+  profileCompleted: true,
   organization: {
     id: expect.any(String),
     name: 'مطعم الشام',
@@ -143,10 +200,14 @@ beforeAll(async () => {
 beforeEach(() => {
   store.users = [];
   store.sessions = [];
+  store.reviewedMeanwhile = null;
 });
 
-/** Puts an existing account in the store without going through the API. */
-function seedUser(): StoredUser {
+/**
+ * Puts an existing account in the store without going through the API: a restaurant whose
+ * profile is completed, unless `organization` says otherwise.
+ */
+function seedUser(organization: Partial<StoredOrganization> = {}): StoredUser {
   const user: StoredUser = {
     id: crypto.randomUUID(),
     email: 'owner@example.com',
@@ -164,10 +225,41 @@ function seedUser(): StoredUser {
       neighborhood: null,
       address: 'شارع الزاهرة، قرب الجامع',
       buildingDetails: null,
+      profileCompletedAt: new Date('2026-12-01T10:00:00.000Z'),
+      ...organization,
     },
   };
   store.users.push(user);
   return user;
+}
+
+/** An account as registration leaves it: no details yet. */
+function seedNewAccount(type: 'DONOR' | 'CHARITY'): StoredUser {
+  return seedUser({
+    type,
+    phone: null,
+    governorate: null,
+    district: null,
+    address: null,
+    profileCompletedAt: null,
+  });
+}
+
+/** A session cookie for `user`, without the sign-in request (the login route is rate-limited). */
+function sessionFor(user: { id: string }): string {
+  const token = `token-${crypto.randomUUID()}`;
+  store.sessions.push({
+    id: crypto.randomUUID(),
+    tokenHash: sha256(token),
+    userId: user.id,
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+  return `${COOKIE_NAME}=${token}`;
+}
+
+function saveProfile(cookie: string | undefined, body: object, origin = ORIGIN) {
+  const pending = request(app).put('/api/auth/profile').set('Origin', origin);
+  return (cookie ? pending.set('Cookie', cookie) : pending).send(body);
 }
 
 /** The Set-Cookie line for the session cookie, or undefined when the response sets none. */
@@ -200,13 +292,49 @@ async function signIn(): Promise<string> {
 // auth.rateLimit.test.ts.
 
 describe('POST /api/auth/register', () => {
-  it('creates the user with a pending organization and returns it without secrets', async () => {
+  it('creates a donor account that is pending and not completed, without secrets', async () => {
     const response = await request(app).post('/api/auth/register').send(registration);
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({ data: expectedUser });
+    expect(response.body).toEqual({ data: newAccount });
     expect(JSON.stringify(response.body)).not.toMatch(/Password123|scrypt|passwordHash/);
+    expect(store.users[0]?.organization).toMatchObject({
+      type: 'DONOR',
+      status: 'PENDING',
+      profileCompletedAt: null,
+    });
   });
+
+  it('creates a charity account', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...registration, organizationName: 'جمعية الخير', accountType: 'CHARITY' });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data).toMatchObject({
+      role: 'CHARITY',
+      accountType: 'CHARITY',
+      profileCompleted: false,
+      organization: { name: 'جمعية الخير', status: 'PENDING', phone: null },
+    });
+  });
+
+  it('asks for nothing else: the details belong to the profile step', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...registration, phone: '0944123456' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(store.users).toHaveLength(0);
+  });
+
+  it.each(['RESTAURANT', 'BAKERY'])(
+    'does not take the establishment type %s as an account type',
+    (accountType) => {
+      expect(registerSchema.safeParse({ ...registration, accountType }).success).toBe(false);
+    },
+  );
 
   it('signs the user in with an HttpOnly cookie and stores only hashes', async () => {
     const response = await request(app).post('/api/auth/register').send(registration);
@@ -259,32 +387,24 @@ describe('POST /api/auth/register', () => {
         ...registration,
         email: 'not-an-email',
         password: 'short',
-        phone: '12345',
-        governorate: 'دمشق',
-        address: 'قصير',
+        accountType: 'مطعم',
       });
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
     const paths = (response.body.error.details as { path: string }[]).map((issue) => issue.path);
-    expect(paths.sort()).toEqual([
-      'body.address',
-      'body.email',
-      'body.governorate',
-      'body.password',
-      'body.phone',
-    ]);
+    expect(paths.sort()).toEqual(['body.accountType', 'body.email', 'body.password']);
     expect(store.users).toHaveLength(0);
   });
 
   it('does not allow registering as an admin', async () => {
     const response = await request(app)
       .post('/api/auth/register')
-      .send({ ...registration, role: 'ADMIN' });
+      .send({ ...registration, accountType: 'ADMIN' });
 
     expect(response.status).toBe(400);
     expect(response.body.error.details).toEqual([
-      { path: 'body.role', message: 'نوع الحساب غير صالح.' },
+      { path: 'body.accountType', message: 'نوع الحساب غير صالح.' },
     ]);
     expect(store.users).toHaveLength(0);
   });
@@ -433,6 +553,224 @@ describe('GET /api/auth/me', () => {
   });
 });
 
+describe('PUT /api/auth/profile', () => {
+  it('returns 401 without a session', async () => {
+    const response = await saveProfile(undefined, profile);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('completes a donor account: the establishment type becomes the role', async () => {
+    const user = seedNewAccount('DONOR');
+
+    const response = await saveProfile(sessionFor(user), profile);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: expectedUser });
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(user.organization).toMatchObject({
+      type: 'RESTAURANT',
+      status: 'PENDING',
+      phone: '+963944123456',
+      profileCompletedAt: expect.any(Date),
+    });
+  });
+
+  it('lets a donor be a bakery and stores the optional details', async () => {
+    const user = seedNewAccount('DONOR');
+
+    const response = await saveProfile(sessionFor(user), {
+      ...profile,
+      establishmentType: 'BAKERY',
+      neighborhood: '  الزاهرة الجديدة ',
+      buildingDetails: 'الطابق الأرضي',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      role: 'BAKERY',
+      accountType: 'DONOR',
+      profileCompleted: true,
+      organization: { neighborhood: 'الزاهرة الجديدة', buildingDetails: 'الطابق الأرضي' },
+    });
+  });
+
+  it('completes a charity account, which has no establishment type', async () => {
+    const user = seedNewAccount('CHARITY');
+
+    const response = await saveProfile(sessionFor(user), details);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      role: 'CHARITY',
+      accountType: 'CHARITY',
+      profileCompleted: true,
+      organization: { status: 'PENDING', phone: '+963944123456', governorate: 'DAMASCUS' },
+    });
+  });
+
+  it('is what /me returns afterwards', async () => {
+    const user = seedNewAccount('DONOR');
+    const cookie = sessionFor(user);
+
+    await saveProfile(cookie, profile);
+    const me = await request(app).get('/api/auth/me').set('Cookie', cookie);
+
+    expect(me.body).toEqual({ data: expectedUser });
+  });
+
+  it('requires a donor to choose its establishment type', async () => {
+    const user = seedNewAccount('DONOR');
+
+    const response = await saveProfile(sessionFor(user), details);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details).toEqual([
+      { path: 'body.establishmentType', message: 'اختر نوع المنشأة: مطعم أو مخبز.' },
+    ]);
+    expect(user.organization).toMatchObject({ type: 'DONOR', profileCompletedAt: null });
+  });
+
+  it('does not accept an establishment type from a charity', async () => {
+    const user = seedNewAccount('CHARITY');
+
+    const response = await saveProfile(sessionFor(user), profile);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details).toEqual([
+      {
+        path: 'body.establishmentType',
+        message: 'نوع المنشأة خاص بحسابات المتبرعين بالطعام.',
+      },
+    ]);
+    expect(user.organization).toMatchObject({ type: 'CHARITY', profileCompletedAt: null });
+  });
+
+  it.each(['CHARITY', 'DONOR', 'ADMIN', 'HOTEL'])(
+    'rejects %s as an establishment type',
+    async (establishmentType) => {
+      const user = seedNewAccount('DONOR');
+
+      const response = await saveProfile(sessionFor(user), { ...profile, establishmentType });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.details).toEqual([
+        { path: 'body.establishmentType', message: 'نوع المنشأة غير صالح.' },
+      ]);
+      expect(user.organization?.profileCompletedAt).toBeNull();
+    },
+  );
+
+  it('reports every invalid field with its body path', async () => {
+    const user = seedNewAccount('DONOR');
+
+    const response = await saveProfile(sessionFor(user), {
+      ...profile,
+      phone: '12345',
+      governorate: 'دمشق',
+      district: '  ',
+      address: 'قصير',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    const paths = (response.body.error.details as { path: string }[]).map((issue) => issue.path);
+    expect(paths.sort()).toEqual([
+      'body.address',
+      'body.district',
+      'body.governorate',
+      'body.phone',
+    ]);
+    expect(user.organization?.profileCompletedAt).toBeNull();
+  });
+
+  it.each(['status', 'organizationName', 'profileCompleted', 'role'])(
+    'rejects the field %s, which is not part of the profile',
+    async (field) => {
+      const user = seedNewAccount('DONOR');
+
+      const response = await saveProfile(sessionFor(user), { ...profile, [field]: 'APPROVED' });
+
+      expect(response.status).toBe(400);
+      expect(user.organization).toMatchObject({ status: 'PENDING', profileCompletedAt: null });
+    },
+  );
+
+  it('can be corrected while the organization is still pending', async () => {
+    const user = seedUser();
+
+    const response = await saveProfile(sessionFor(user), {
+      ...profile,
+      establishmentType: 'BAKERY',
+      phone: '0933 555 111',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      role: 'BAKERY',
+      profileCompleted: true,
+      organization: { phone: '+963933555111' },
+    });
+  });
+
+  it.each(['APPROVED', 'REJECTED', 'SUSPENDED'])(
+    'is locked once the organization is %s',
+    async (status) => {
+      const user = seedUser({ status });
+
+      const response = await saveProfile(sessionFor(user), {
+        ...profile,
+        establishmentType: 'BAKERY',
+      });
+
+      expect(response.status).toBe(409);
+      expect(response.body.error).toMatchObject({
+        code: 'PROFILE_LOCKED',
+        message: 'لا يمكن تعديل بيانات الحساب بعد مراجعته من إدارة المنصة.',
+      });
+      expect(user.organization?.type).toBe('RESTAURANT');
+    },
+  );
+
+  it('is locked when a review decision lands while the form is being sent', async () => {
+    const user = seedUser();
+    store.reviewedMeanwhile = 'APPROVED';
+
+    const response = await saveProfile(sessionFor(user), {
+      ...profile,
+      establishmentType: 'BAKERY',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('PROFILE_LOCKED');
+    expect(user.organization?.type).toBe('RESTAURANT');
+  });
+
+  it('is not for administrators', async () => {
+    const admin = await createAdmin({
+      email: 'admin@example.com',
+      fullName: 'مدير المنصة',
+      password: 'AdminPassword123',
+    });
+
+    const response = await saveProfile(sessionFor(admin), profile);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('is rejected from another origin', async () => {
+    const user = seedNewAccount('DONOR');
+
+    const response = await saveProfile(sessionFor(user), profile, 'https://evil.example');
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('CSRF_REJECTED');
+    expect(user.organization?.profileCompletedAt).toBeNull();
+  });
+});
+
 describe('POST /api/auth/logout', () => {
   it('revokes the session and clears the cookie', async () => {
     seedUser();
@@ -492,6 +830,8 @@ describe('createAdmin', () => {
       fullName: 'مدير المنصة',
       email: 'admin@example.com',
       role: 'ADMIN',
+      accountType: null,
+      profileCompleted: true,
       organization: null,
     });
     expect(store.users[0]?.passwordHash).not.toContain(admin.password);

@@ -1,7 +1,8 @@
 import { isUniqueViolation } from '../../db/prisma.js';
-import { HttpError } from '../../lib/http.js';
+import type { OrganizationType } from '../../generated/prisma/enums.js';
+import { HttpError, validationError } from '../../lib/http.js';
 import { authRepository, type UserRecord } from './auth.repository.js';
-import type { AdminAccountInput, LoginInput, RegisterInput } from './auth.schemas.js';
+import type { AdminAccountInput, LoginInput, ProfileInput, RegisterInput } from './auth.schemas.js';
 import {
   generateSessionToken,
   hashSessionToken,
@@ -10,14 +11,25 @@ import {
 } from './auth.session.js';
 import { hashPassword, verifyPassword } from './password.js';
 
+/** The choice made at registration: a food donor (restaurant or bakery) or a charity. */
+export type AccountType = 'DONOR' | 'CHARITY';
+
 /**
  * The user as the API returns it. `role` is the organization type for organization members and
- * `ADMIN` for administrators, who belong to no organization. Never includes the password hash.
+ * `ADMIN` for administrators, who belong to no organization. A donor that has not completed its
+ * profile has the role `DONOR`: its establishment type is not known yet. Never includes the
+ * password hash.
  */
 export function toAuthUser(record: UserRecord) {
   const base = { id: record.id, fullName: record.fullName, email: record.email };
   if (record.role === 'ADMIN') {
-    return { ...base, role: 'ADMIN' as const, organization: null };
+    return {
+      ...base,
+      role: 'ADMIN' as const,
+      accountType: null,
+      profileCompleted: true,
+      organization: null,
+    };
   }
 
   const { organization } = record;
@@ -26,9 +38,12 @@ export function toAuthUser(record: UserRecord) {
     // than guess a role.
     throw new Error('Member user without an organization.');
   }
+  const accountType: AccountType = organization.type === 'CHARITY' ? 'CHARITY' : 'DONOR';
   return {
     ...base,
     role: organization.type,
+    accountType,
+    profileCompleted: organization.profileCompletedAt !== null,
     organization: {
       id: organization.id,
       name: organization.name,
@@ -82,20 +97,56 @@ export async function register(input: RegisterInput): Promise<SignedIn> {
       email: input.email,
       passwordHash,
       fullName: input.fullName,
-      organization: {
-        type: input.role,
-        name: input.organizationName,
-        phone: input.phone,
-        governorate: input.governorate,
-        district: input.district,
-        neighborhood: input.neighborhood,
-        address: input.address,
-        buildingDetails: input.buildingDetails,
-      },
+      // A donor's establishment type is chosen later, with the rest of the profile.
+      organization: { type: input.accountType, name: input.organizationName },
     }),
   );
 
   return { user: toAuthUser(record), session: await issueSession(record.id) };
+}
+
+function profileLocked(): HttpError {
+  return new HttpError(
+    409,
+    'PROFILE_LOCKED',
+    'لا يمكن تعديل بيانات الحساب بعد مراجعته من إدارة المنصة.',
+  );
+}
+
+function establishmentTypeIssue(message: string): HttpError {
+  return validationError([{ path: 'body.establishmentType', message }]);
+}
+
+/**
+ * Step 2 of registration: stores the organization's details and marks the profile as completed.
+ * It can be repeated to correct them, but only while the organization is PENDING: what an admin
+ * reviewed must not change afterwards. The review status itself is never touched here.
+ */
+export async function saveProfile(user: AuthUser, input: ProfileInput): Promise<AuthUser> {
+  const { organization } = user;
+  // Administrators have no organization; the route already refuses them.
+  if (!organization) throw new HttpError(403, 'FORBIDDEN', 'ليس لديك صلاحية لتنفيذ هذا الإجراء.');
+
+  const { establishmentType, ...details } = input;
+  let type: OrganizationType;
+  if (user.accountType === 'CHARITY') {
+    if (establishmentType) {
+      throw establishmentTypeIssue('نوع المنشأة خاص بحسابات المتبرعين بالطعام.');
+    }
+    type = 'CHARITY';
+  } else {
+    if (!establishmentType) throw establishmentTypeIssue('اختر نوع المنشأة: مطعم أو مخبز.');
+    type = establishmentType;
+  }
+
+  if (organization.status !== 'PENDING') throw profileLocked();
+  const saved = await authRepository.saveProfile(organization.id, { ...details, type }, new Date());
+  // An admin decided between the session lookup and this write.
+  if (saved === 0) throw profileLocked();
+
+  const record = await authRepository.findUserById(user.id);
+  if (!record) throw new HttpError(401, 'UNAUTHENTICATED', 'يجب تسجيل الدخول للمتابعة.');
+  return toAuthUser(record);
 }
 
 /** Creates an administrator. Called only by the create-admin script, never by a route. */

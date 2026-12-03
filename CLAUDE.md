@@ -432,7 +432,7 @@ frontend/src/
   types/                 shared types
   config/site.ts         app name, description, navigation
   styles/                tokens.css (approved design tokens), global.css (Tailwind import + @theme mapping)
-prisma/schema.prisma     auth, organization review and listing models; prisma.config.ts holds connection URLs (Prisma 7)
+prisma/schema.prisma     auth, organization review, listings, reservations, impact and reports; prisma.config.ts holds connection URLs (Prisma 7)
 ```
 
 The backend is organized **by feature**, not by layer, so team members can work on separate features with few merge conflicts. Do not introduce top-level `controllers/` or `services/` folders. Do not add new layers, folders or dependencies without a concrete need, and explain any new dependency.

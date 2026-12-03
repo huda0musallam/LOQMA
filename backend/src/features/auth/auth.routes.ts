@@ -3,8 +3,8 @@ import { sendData } from '../../lib/http.js';
 import { noStore } from '../../middleware/noStore.js';
 import { rateLimit } from '../../middleware/rateLimit.js';
 import { validate } from '../../middleware/validate.js';
-import { authenticate, currentUser } from './auth.middleware.js';
-import { loginSchema, registerSchema } from './auth.schemas.js';
+import { authenticate, currentUser, requireRole } from './auth.middleware.js';
+import { loginSchema, profileSchema, registerSchema } from './auth.schemas.js';
 import * as authService from './auth.service.js';
 import { clearSessionCookie, readSessionToken, setSessionCookie } from './auth.session.js';
 
@@ -44,3 +44,14 @@ authRouter.post('/logout', async (req, res) => {
 authRouter.get('/me', authenticate, (_req, res) => {
   sendData(res, currentUser(res));
 });
+
+// Step 2 of registration, for organization members only (an admin has no profile to complete).
+authRouter.put(
+  '/profile',
+  authenticate,
+  requireRole('DONOR', 'RESTAURANT', 'BAKERY', 'CHARITY'),
+  validate({ body: profileSchema }),
+  async (req, res) => {
+    sendData(res, await authService.saveProfile(currentUser(res), req.body));
+  },
+);

@@ -12,12 +12,18 @@ receipt records; it never inspects or certifies food safety.
 
 The repository is a **technical foundation**. Implemented: Express/Next.js/Prisma infrastructure,
 the Arabic RTL layout, the API client, shared middleware, `/api/health`, and backend
-authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions;
+authentication (`/api/auth`: registration in two steps (sign-up, then profile completion),
+sign-in, sign-out, sessions;
 models `Organization`, `User`, `Session`), organization review by admins
-(`/api/admin/organizations`, the create-admin script; model `AdminAction`), and food listings
+(`/api/admin/organizations`, the create-admin script; model `AdminAction`), food listings
 with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry,
-photo upload; models `FoodListing`, `FoodImage`). **Not implemented:** reservations, reports,
-impact, audit, the remaining admin features, their database models and their pages.
+photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`:
+immediate hold, cancellation, handover, receipt confirmation, expiry; model
+`PickupReservation`), today's public impact (`/api/impact/today`: quantities confirmed as
+received, per unit), and reports (`/api/reports`, `/api/admin/reports`: about a donation or a
+reservation, decided by admins; model `Report`). **Not implemented:** the other impact
+statistics and dashboards, a general audit log, the remaining admin features (moderating
+single donations), their database models and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. The
   requirements in `CLAUDE.md` §7–12 describe approved decisions for when a feature is assigned.
@@ -46,7 +52,7 @@ resources or deploy without approval.
 ```text
 backend/src/   app.ts, server.ts, config/env.ts, db/prisma.ts, routes/index.ts,
                features/<name>/<name>.{routes,controller,service,schemas,repository,test}.ts,
-               middleware/, lib/, types/
+               middleware/, lib/, types/, testing/ (test-only in-memory repositories)
 frontend/src/  app/ (routes; page-only components in _components/), components/, features/<name>/,
                lib/api/, lib/hooks/, types/, config/site.ts, styles/
 ```

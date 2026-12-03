@@ -1,338 +1,61 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
+import {
+  ADMIN,
+  BAKER,
+  BAKER_ORG,
+  CHARITY,
+  DONOR,
+  DONOR_ORG,
+  freezeClock,
+  HOUR_MS,
+  inHours,
+  NEW_DONOR,
+  ORIGIN,
+  PENDING_DONOR,
+  PENDING_ORG,
+  resetStore,
+  seedListing,
+  setOrganizationStatus,
+  store,
+  stored,
+  UNKNOWN_ID,
+} from '../../testing/memoryStore.js';
 
-interface StoredOrganization {
-  id: string;
-  name: string;
-  type: string;
-  status: string;
-  governorate: string;
-  district: string;
-}
-
-interface StoredListing {
-  id: string;
-  organizationId: string;
-  title: string;
-  description: string | null;
-  category: string;
-  status: string;
-  totalQuantity: number;
-  availableQuantity: number;
-  quantityUnit: string;
-  servings: number;
-  ingredients: string;
-  allergens: string | null;
-  preparedAt: Date | null;
-  storageConditions: string | null;
-  pickupStartAt: Date | null;
-  pickupDeadline: Date;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-interface StoredImage {
-  listingId: string;
-  mimeType: string;
-  data: Uint8Array;
-  updatedAt: Date;
-}
-
-interface SearchFilters {
-  status: string;
-  search?: string;
-  category?: string;
-  governorate?: string;
-  district?: string;
-  minQuantity?: number;
-  skip: number;
-  take: number;
-}
-
-// Tests never touch a real database. The store below stands in for the listings repository and
-// keeps the behaviours the service relies on: public search only returns listings of approved
-// organizations, overdue open listings expire, and a failed transaction leaves nothing behind.
-const store = vi.hoisted(() => ({
-  organizations: [] as StoredOrganization[],
-  listings: [] as StoredListing[],
-  images: [] as StoredImage[],
-  /** Session token → who is signed in. */
-  sessions: {
-    'donor-token': { role: 'RESTAURANT', organizationId: 'a1111111-1111-4111-8111-111111111111' },
-    'baker-token': { role: 'BAKERY', organizationId: 'b2222222-2222-4222-8222-222222222222' },
-    'pending-token': { role: 'RESTAURANT', organizationId: 'c3333333-3333-4333-8333-333333333333' },
-    'charity-token': { role: 'CHARITY', organizationId: 'd4444444-4444-4444-8444-444444444444' },
-    'admin-token': { role: 'ADMIN', organizationId: null },
-  } as Record<string, { role: string; organizationId: string | null }>,
+// Tests never touch a real database: the repositories, transactions and session lookup are
+// replaced by the in-memory store in testing/memoryStore.ts.
+vi.mock('./listings.repository.js', async () => ({
+  listingsRepository: (await import('../../testing/memoryStore.js')).listingsRepositoryFake,
 }));
 
-function organizationOf(listing: StoredListing): StoredOrganization {
-  const organization = store.organizations.find(({ id }) => id === listing.organizationId);
-  if (!organization) throw new Error('Test listing without an organization.');
-  return organization;
-}
-
-/** Like the real queries: whether a listing has a photo and when it changed, never its bytes. */
-function imageOf(listingId: string): { updatedAt: Date } | null {
-  const image = store.images.find((candidate) => candidate.listingId === listingId);
-  return image ? { updatedAt: image.updatedAt } : null;
-}
-
-/** Like the real list query: the summary columns and the public part of the organization. */
-function toSummaryRow(listing: StoredListing) {
-  const { organizationId, ingredients, allergens, preparedAt, storageConditions, updatedAt } =
-    listing;
-  void [organizationId, ingredients, allergens, preparedAt, storageConditions, updatedAt];
-  const summary = {
-    id: listing.id,
-    title: listing.title,
-    description: listing.description,
-    category: listing.category,
-    status: listing.status,
-    totalQuantity: listing.totalQuantity,
-    availableQuantity: listing.availableQuantity,
-    quantityUnit: listing.quantityUnit,
-    servings: listing.servings,
-    pickupStartAt: listing.pickupStartAt,
-    pickupDeadline: listing.pickupDeadline,
-    createdAt: listing.createdAt,
-  };
-  const { id, name, type, governorate, district } = organizationOf(listing);
-  return {
-    ...summary,
-    image: imageOf(listing.id),
-    organization: { id, name, type, governorate, district },
-  };
-}
-
-vi.mock('./listings.repository.js', () => ({
-  listingsRepository: {
-    expireOverdue: async (now: Date) => {
-      const overdue = store.listings.filter(
-        (listing) =>
-          ['AVAILABLE', 'RESERVED'].includes(listing.status) && listing.pickupDeadline <= now,
-      );
-      for (const listing of overdue) listing.status = 'EXPIRED';
-      return overdue.length;
-    },
-    search: async (filters: SearchFilters) => {
-      const matching = store.listings
-        .filter((listing) => {
-          const organization = organizationOf(listing);
-          return (
-            organization.status === 'APPROVED' &&
-            listing.status === filters.status &&
-            (!filters.category || listing.category === filters.category) &&
-            (!filters.governorate || organization.governorate === filters.governorate) &&
-            (!filters.district || organization.district.includes(filters.district)) &&
-            (filters.minQuantity === undefined ||
-              listing.availableQuantity >= filters.minQuantity) &&
-            (!filters.search ||
-              listing.title.includes(filters.search) ||
-              (listing.description ?? '').includes(filters.search))
-          );
-        })
-        .sort((a, b) => a.pickupDeadline.getTime() - b.pickupDeadline.getTime());
-      return {
-        items: matching.slice(filters.skip, filters.skip + filters.take).map(toSummaryRow),
-        total: matching.length,
-      };
-    },
-    listForOrganization: async (filters: {
-      organizationId: string;
-      status?: string;
-      skip: number;
-      take: number;
-    }) => {
-      const matching = store.listings
-        .filter(
-          (listing) =>
-            listing.organizationId === filters.organizationId &&
-            (!filters.status || listing.status === filters.status),
-        )
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      return {
-        items: matching.slice(filters.skip, filters.skip + filters.take).map(toSummaryRow),
-        total: matching.length,
-      };
-    },
-    findDetail: async (id: string) => {
-      const listing = store.listings.find((candidate) => candidate.id === id);
-      if (!listing) return null;
-      const organization = organizationOf(listing);
-      // Like the real query: every column of the listing except the foreign key.
-      const { organizationId, ...columns } = listing;
-      void organizationId;
-      return {
-        ...columns,
-        image: imageOf(id),
-        organization: {
-          id: organization.id,
-          name: organization.name,
-          type: organization.type,
-          status: organization.status,
-          governorate: organization.governorate,
-          district: organization.district,
-        },
-      };
-    },
-    create: async (
-      organizationId: string,
-      data: Omit<StoredListing, 'id' | 'organizationId' | 'status' | 'createdAt' | 'updatedAt'>,
-    ) => {
-      const now = new Date();
-      const listing: StoredListing = {
-        ...data,
-        id: crypto.randomUUID(),
-        organizationId,
-        status: 'AVAILABLE',
-        createdAt: now,
-        updatedAt: now,
-      };
-      store.listings.push(listing);
-      return { id: listing.id };
-    },
-    lockForUpdate: async (_tx: unknown, id: string) => {
-      const listing = store.listings.find((candidate) => candidate.id === id);
-      if (!listing) return null;
-      const { organizationId, status, totalQuantity, availableQuantity } = listing;
-      const { pickupStartAt, pickupDeadline, preparedAt } = listing;
-      return {
-        id,
-        organizationId,
-        status,
-        totalQuantity,
-        availableQuantity,
-        pickupStartAt,
-        pickupDeadline,
-        preparedAt,
-      };
-    },
-    update: async (_tx: unknown, id: string, data: Partial<StoredListing>) => {
-      const listing = store.listings.find((candidate) => candidate.id === id);
-      if (!listing) throw new Error('Test update of a missing listing.');
-      Object.assign(listing, data, { updatedAt: new Date() });
-    },
-  },
+vi.mock('../reservations/reservations.repository.js', async () => ({
+  reservationsRepository: (await import('../../testing/memoryStore.js')).reservationsRepositoryFake,
 }));
 
-// Stands in for the PostgreSQL image store: one photo per listing, replaced on save.
-vi.mock('./listingImages.repository.js', () => ({
-  imageStore: {
-    save: async (_tx: unknown, listingId: string, image: { mimeType: string; data: Buffer }) => {
-      store.images = store.images.filter((candidate) => candidate.listingId !== listingId);
-      store.images.push({
-        listingId,
-        mimeType: image.mimeType,
-        data: new Uint8Array(image.data),
-        updatedAt: new Date(),
-      });
-    },
-    load: async (listingId: string) => {
-      const image = store.images.find((candidate) => candidate.listingId === listingId);
-      return image ? { mimeType: image.mimeType, data: image.data } : null;
-    },
-    remove: async (_tx: unknown, listingId: string) => {
-      const before = store.images.length;
-      store.images = store.images.filter((candidate) => candidate.listingId !== listingId);
-      return store.images.length < before;
-    },
-  },
+vi.mock('./listingImages.repository.js', async () => ({
+  imageStore: (await import('../../testing/memoryStore.js')).imageStoreFake,
 }));
 
 vi.mock('../../db/prisma.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../db/prisma.js')>()),
-  runInTransaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
-    const before = structuredClone({ listings: store.listings, images: store.images });
-    try {
-      return await fn({});
-    } catch (error) {
-      store.listings = before.listings;
-      store.images = before.images;
-      throw error;
-    }
-  },
+  runInTransaction: (await import('../../testing/memoryStore.js')).runInTransactionFake,
 }));
 
-// Sessions are covered by auth.test.ts; here fixed tokens stand for the different callers. The
-// organization is read from the store on every request, as the real session lookup does.
 vi.mock('../auth/auth.service.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../auth/auth.service.js')>()),
-  resolveSession: async (token: string | undefined) => {
-    const session = token ? store.sessions[token] : undefined;
-    if (!session) return null;
-    const organization = store.organizations.find(({ id }) => id === session.organizationId);
-    return {
-      sessionId: `${token}-session`,
-      user: {
-        id: crypto.randomUUID(),
-        fullName: 'مستخدم تجريبي',
-        email: `${token}@example.com`,
-        role: session.role,
-        organization: organization ?? null,
-      },
-    };
-  },
+  resolveSession: (await import('../../testing/memoryStore.js')).resolveSessionFake,
 }));
-
-const ORIGIN = 'http://localhost:3000';
-const DONOR = 'loqma_session=donor-token';
-const BAKER = 'loqma_session=baker-token';
-const PENDING_DONOR = 'loqma_session=pending-token';
-const CHARITY = 'loqma_session=charity-token';
-const ADMIN = 'loqma_session=admin-token';
-const DONOR_ORG = 'a1111111-1111-4111-8111-111111111111';
-const BAKER_ORG = 'b2222222-2222-4222-8222-222222222222';
-const PENDING_ORG = 'c3333333-3333-4333-8333-333333333333';
-const CHARITY_ORG = 'd4444444-4444-4444-8444-444444444444';
-const UNKNOWN_ID = '2f3c1b6e-8a47-4d0e-9c55-7e1b2a3c4d5e';
-const HOUR_MS = 60 * 60 * 1000;
 
 const app = createApp({ CORS_ORIGINS: [ORIGIN] });
 
-function inHours(hours: number): Date {
-  return new Date(Date.now() + hours * HOUR_MS);
-}
+freezeClock();
 
-function seedListing(overrides: Partial<StoredListing> = {}): StoredListing {
-  const listing: StoredListing = {
-    id: crypto.randomUUID(),
-    organizationId: DONOR_ORG,
-    title: 'وجبات أرز وخضار',
-    description: 'وجبات طازجة جاهزة للاستلام',
-    category: 'PREPARED_MEALS',
-    status: 'AVAILABLE',
-    totalQuantity: 50,
-    availableQuantity: 50,
-    quantityUnit: 'MEAL',
-    servings: 50,
-    ingredients: 'أرز، خضار مشكلة، زيت نباتي',
-    allergens: null,
-    preparedAt: null,
-    storageConditions: null,
-    pickupStartAt: null,
-    pickupDeadline: inHours(5),
-    createdAt: new Date('2026-12-01T10:00:00.000Z'),
-    updatedAt: new Date('2026-12-01T10:00:00.000Z'),
-    ...overrides,
-  };
-  store.listings.push(listing);
-  return listing;
-}
-
-/** The listing as the store holds it now (a rolled-back transaction replaces the objects). */
-function stored(id: string): StoredListing {
-  const listing = store.listings.find((candidate) => candidate.id === id);
-  if (!listing) throw new Error('Listing not in the store.');
-  return listing;
-}
-
-function setOrganizationStatus(id: string, status: string): void {
-  const organization = store.organizations.find((candidate) => candidate.id === id);
-  if (!organization) throw new Error('Organization not in the store.');
-  organization.status = status;
-}
+/** The latest pickup deadline allowed: the midnight that ends the day, in Syria time. */
+const MIDNIGHT = inHours(15);
+const AFTER_MIDNIGHT = new Date(MIDNIGHT.getTime() + 60_000).toISOString();
+const PAST_MIDNIGHT_MESSAGE =
+  'آخر موعد للاستلام يجب ألا يتجاوز الساعة 12 منتصف الليل من اليوم نفسه (بتوقيت سوريا).';
 
 function validBody() {
   return {
@@ -370,44 +93,7 @@ function cancel(id: string, cookie = DONOR) {
     .set('Cookie', cookie);
 }
 
-beforeEach(() => {
-  store.organizations = [
-    {
-      id: DONOR_ORG,
-      name: 'مطعم الشام',
-      type: 'RESTAURANT',
-      status: 'APPROVED',
-      governorate: 'DAMASCUS',
-      district: 'الميدان',
-    },
-    {
-      id: BAKER_ORG,
-      name: 'مخبز حلب',
-      type: 'BAKERY',
-      status: 'APPROVED',
-      governorate: 'ALEPPO',
-      district: 'العزيزية',
-    },
-    {
-      id: PENDING_ORG,
-      name: 'مطعم جديد',
-      type: 'RESTAURANT',
-      status: 'PENDING',
-      governorate: 'HOMS',
-      district: 'الوعر',
-    },
-    {
-      id: CHARITY_ORG,
-      name: 'جمعية الخير',
-      type: 'CHARITY',
-      status: 'APPROVED',
-      governorate: 'DAMASCUS',
-      district: 'المزة',
-    },
-  ];
-  store.listings = [];
-  store.images = [];
-});
+beforeEach(resetStore);
 
 describe('GET /api/donations', () => {
   it('lists available donations without a session, soonest pickup deadline first', async () => {
@@ -709,6 +395,13 @@ describe('GET /api/donations/my', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.items).toEqual([]);
   });
+
+  it('gives a donor whose profile is not completed an empty list', async () => {
+    const response = await request(app).get('/api/donations/my').set('Cookie', NEW_DONOR);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({ items: [], total: 0 });
+  });
 });
 
 describe('POST /api/donations', () => {
@@ -748,6 +441,17 @@ describe('POST /api/donations', () => {
       expect(store.listings).toHaveLength(0);
     },
   );
+
+  it('refuses a donor whose profile is not completed, and says so', async () => {
+    const response = await publish(validBody(), NEW_DONOR);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatchObject({
+      code: 'PROFILE_INCOMPLETE',
+      message: 'أكمل بيانات حسابك أولاً لتتمكن من تنفيذ هذا الإجراء.',
+    });
+    expect(store.listings).toHaveLength(0);
+  });
 
   it('publishes a donation for the approved donor with all its quantity available', async () => {
     const body = validBody();
@@ -835,6 +539,22 @@ describe('POST /api/donations', () => {
     expect(response.body.data.pickupDeadline).toBe(deadline.toISOString());
   });
 
+  it('accepts a deadline at midnight, the latest time allowed', async () => {
+    const response = await publish({ ...validBody(), pickupDeadline: MIDNIGHT.toISOString() });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data.pickupDeadline).toBe(MIDNIGHT.toISOString());
+  });
+
+  it('explains that the food must be collected by midnight of the same day', async () => {
+    const response = await publish({ ...validBody(), pickupDeadline: AFTER_MIDNIGHT });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details).toEqual([
+      { path: 'body.pickupDeadline', message: PAST_MIDNIGHT_MESSAGE },
+    ]);
+  });
+
   it.each([
     ['a missing title', { title: undefined }, 'body.title'],
     ['an unknown category', { category: 'PIZZA' }, 'body.category'],
@@ -856,8 +576,13 @@ describe('POST /api/donations', () => {
       'body.pickupDeadline',
     ],
     [
-      'a deadline more than 7 days ahead',
-      { pickupDeadline: inHours(8 * 24).toISOString() },
+      'a deadline after midnight of the same day',
+      { pickupDeadline: AFTER_MIDNIGHT },
+      'body.pickupDeadline',
+    ],
+    [
+      'a deadline on the next day',
+      { pickupDeadline: inHours(24).toISOString() },
       'body.pickupDeadline',
     ],
     [
@@ -1078,6 +803,7 @@ describe('PATCH /api/donations/:id', () => {
     ['a required field cleared', { ingredients: null }],
     ['a zero quantity', { totalQuantity: 0 }],
     ['a deadline in the past', { pickupDeadline: inHours(-1).toISOString() }],
+    ['a deadline after midnight of the same day', { pickupDeadline: AFTER_MIDNIGHT }],
   ])('rejects %s', async (_case, body) => {
     const listing = seedListing();
     const before = structuredClone(listing);

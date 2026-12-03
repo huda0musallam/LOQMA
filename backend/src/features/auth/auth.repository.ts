@@ -1,5 +1,6 @@
 import { getPrisma } from '../../db/prisma.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { Governorate, OrganizationType } from '../../generated/prisma/enums.js';
 
 // What the API may know about a user. The password hash is selected only for sign-in.
 const userSelect = {
@@ -19,6 +20,7 @@ const userSelect = {
       neighborhood: true,
       address: true,
       buildingDetails: true,
+      profileCompletedAt: true,
     },
   },
 } satisfies Prisma.UserSelect;
@@ -29,17 +31,19 @@ export interface NewMember {
   email: string;
   passwordHash: string;
   fullName: string;
-  organization: Pick<
-    Prisma.OrganizationCreateWithoutUsersInput,
-    | 'type'
-    | 'name'
-    | 'phone'
-    | 'governorate'
-    | 'district'
-    | 'neighborhood'
-    | 'address'
-    | 'buildingDetails'
-  >;
+  /** Registration only knows the name and the kind of account; the profile comes later. */
+  organization: { type: OrganizationType; name: string };
+}
+
+/** The details that complete an organization's profile. */
+export interface OrganizationProfile {
+  type: OrganizationType;
+  phone: string;
+  governorate: Governorate;
+  district: string;
+  neighborhood: string | null;
+  address: string;
+  buildingDetails: string | null;
 }
 
 export const authRepository = {
@@ -48,6 +52,24 @@ export const authRepository = {
       where: { email },
       select: { ...userSelect, passwordHash: true },
     }),
+
+  findUserById: (id: string) => getPrisma().user.findUnique({ where: { id }, select: userSelect }),
+
+  /**
+   * Conditional update: stores the profile only while the organization is still PENDING, so a
+   * profile is never changed under a review decision. Returns the number of rows changed.
+   */
+  saveProfile: async (
+    organizationId: string,
+    profile: OrganizationProfile,
+    completedAt: Date,
+  ): Promise<number> => {
+    const { count } = await getPrisma().organization.updateMany({
+      where: { id: organizationId, status: 'PENDING' },
+      data: { ...profile, profileCompletedAt: completedAt },
+    });
+    return count;
+  },
 
   /** One nested write, so the user and its organization are created atomically. */
   createMemberWithOrganization: ({ organization, ...user }: NewMember): Promise<UserRecord> =>

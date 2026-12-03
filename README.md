@@ -10,25 +10,23 @@
 **Initial target market:** Syria  
 **Primary interface language:** Arabic (RTL)
 
-The backend currently provides authentication, organization review and food listings with
-photos. The frontend includes shared layouts, authentication, food discovery, charity pages and
-profile flows. Reservation screens are present, but the reservation API is not yet implemented;
-those screens must not be treated as live backend functionality.
+The backend provides two-step authentication and profile completion, organization review,
+donations and photos, reservations, today's public impact, and reports. The frontend includes
+shared layouts, authentication, food discovery, charity reservations, dashboards and profile flows.
 
 ### Implemented (foundation)
 
 | Area     | What exists |
 | -------- | ----------- |
-| Backend  | Express 5, validation and security middleware, `/api/health`, cookie-session authentication under `/api/auth`, admin organization review under `/api/admin/organizations`, food listings and image handling under `/api/donations`. |
-| Database | Prisma 7 / PostgreSQL with organization, user, session, review audit, listing and image models. |
+| Backend  | Express 5, validation and security middleware, cookie-session auth/profile under `/api/auth`, admin organization review, donations and images, reservations, today's impact, and reports. |
+| Database | Prisma 7 / PostgreSQL with organization, user, session, review audit, listings, images, reservations and reports. |
 | Frontend | Next.js App Router, Arabic RTL, shared API client, auth and role guards, food discovery, charity dashboard, profile and shared layouts/components. |
 | Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest, and `npm run check`. |
 
 ### Planned (not implemented)
 
-Reservation endpoints and models, reports and moderation, the remaining audit features, admin
-dashboard pages, impact statistics, and restaurant donation management pages remain planned or
-assigned separately. An unfinished early draft of some backend code is kept outside the build in
+Admin moderation pages and restaurant donation management pages remain assigned separately. An
+unfinished early draft of some backend code is kept outside the build in
 `archive/business-draft/`; it is reference material, not a source of truth.
 
 ## Problem
