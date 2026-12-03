@@ -66,23 +66,36 @@
   align-items: center;
   justify-content: center;
   padding: 0.65rem 1rem;
-  border: 1px solid var(--brand-charcoal);
+  border: 1px solid var(--brand-olive);
   border-radius: var(--radius-md);
-  background: var(--brand-charcoal);
-  color: var(--brand-ivory);
+  background: var(--brand-olive);
+  color: var(--brand-charcoal);
+  font: inherit;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
 .link:hover,
 .button:hover {
-  background: var(--color-primary-hover);
-  color: var(--brand-ivory);
+  background: rgb(184 187 97 / 82%);
+  border-color: var(--brand-charcoal);
 }
 
 .secondary {
   background: transparent;
   color: var(--brand-charcoal);
+}
+
+.secondary:hover {
+  background: rgb(184 187 97 / 18%);
+}
+
+.link:focus-visible,
+.button:focus-visible {
+  outline: 3px solid var(--brand-charcoal);
+  outline-offset: 2px;
 }
 
 .notice {
@@ -250,8 +263,8 @@
 
 .pageHeading { display:flex; align-items:end; justify-content:space-between; gap:1.5rem; border-bottom:1px solid var(--color-border); padding-bottom:1.5rem; }
 .pageHeading .title { margin:0; }
-.primaryAction { display:inline-flex; min-height:3rem; align-items:center; justify-content:center; padding:.7rem 1.2rem; border-radius:11px; background:var(--brand-charcoal); color:var(--brand-ivory); font-weight:700; text-decoration:none; transition:transform .18s var(--ease-out),opacity .18s ease; }
-.primaryAction:hover { background:var(--color-primary-hover); transform:translateY(-2px); }
+.primaryAction { display:inline-flex; min-height:3rem; align-items:center; justify-content:center; padding:.7rem 1.2rem; border:1px solid var(--brand-olive); border-radius:11px; background:var(--brand-olive); color:var(--brand-charcoal); font-weight:700; text-decoration:none; transition:background-color .18s ease,border-color .18s ease; }
+.primaryAction:hover { background:rgb(184 187 97 / 82%); border-color:var(--brand-charcoal); }
 .donationList { margin-top:2.5rem; border-top:1px solid var(--color-border); }
 .donationRow { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.5rem .25rem; border-bottom:1px solid var(--color-border); }
 .donationRow h2 { font-size:1.25rem; }
@@ -263,7 +276,10 @@
 .formField input,.formField textarea,.formField select { min-width:0; width:100%; min-height:3.1rem; padding:.7rem .8rem; border:1px solid var(--color-border); border-radius:10px; background:var(--brand-ivory); color:var(--brand-charcoal); font:inherit; }
 .formField textarea { min-height:6rem; resize:vertical; }
 .formField input:focus-visible,.formField textarea:focus-visible,.formField select:focus-visible { outline:3px solid var(--brand-olive); outline-offset:2px; }
-.donationForm button,.button { width:fit-content; min-height:3rem; border:0; border-radius:11px; padding:.75rem 1.25rem; background:var(--brand-charcoal); color:var(--brand-ivory); font:inherit; font-weight:700; cursor:pointer; }
+.donationForm button,.button { width:fit-content; min-height:3rem; border:1px solid var(--brand-olive); border-radius:11px; padding:.75rem 1.25rem; background:var(--brand-olive); color:var(--brand-charcoal); font:inherit; font-weight:700; cursor:pointer; transition:background-color .18s ease,border-color .18s ease; }
+.donationForm button:hover,.button:hover { background:rgb(184 187 97 / 82%); border-color:var(--brand-charcoal); }
+.button.secondary { background:transparent; color:var(--brand-charcoal); }
+.button.secondary:hover { background:rgb(184 187 97 / 18%); }
 .donationForm button:disabled { opacity:.6; cursor:wait; }
 .metricStrip { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:1.5rem; margin-block:2rem; padding-block:1.25rem; border-block:1px solid var(--color-border); }
 .metricStrip dt { color:var(--color-text-muted); }

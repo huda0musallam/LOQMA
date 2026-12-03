@@ -27,7 +27,9 @@
 .verificationNotice { display: grid; gap: 8px; margin: 16px 16px 0; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--brand-ivory); color: var(--brand-charcoal); }
 .verificationNotice > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .verificationNotice p { line-height: 1.6; }
-.verificationNotice a { justify-self: start; display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
+.verificationNotice > a { justify-self: start; display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 8px 14px; border: 1px solid var(--brand-olive); border-radius: 8px; background: var(--brand-olive); color: var(--brand-charcoal); font-weight: 600; text-decoration: none; transition: background-color 160ms ease, border-color 160ms ease; }
+.verificationNotice > a:hover { background: rgb(184 187 97 / 82%); border-color: var(--brand-charcoal); }
+.verificationNotice > a:focus-visible { outline: 3px solid var(--brand-charcoal); outline-offset: 2px; }
 .menuButton { display: block; }
 .content { width: min(100%, 1440px); min-width: 0; margin-inline: auto; padding: 24px 16px; }
 .scrim { position: fixed; inset: 0; z-index: 20; border: 0; background: rgb(49 48 44 / 36%); }
