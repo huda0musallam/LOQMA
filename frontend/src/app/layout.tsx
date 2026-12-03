@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { APP_DESCRIPTION, APP_NAME } from '@/config/site';
-import { Footer } from '@/shared/components/Footer/Footer';
-import { Header } from '@/shared/components/Header/Header';
+import { Footer } from '@/components/Footer/Footer';
+import { Header } from '@/components/Header/Header';
 import '@/styles/tokens.css';
 import '@/styles/global.css';
 import styles from './layout.module.css';
@@ -14,11 +14,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="ar" dir="rtl">
       <body>
         <div className={styles.shell}>
           <a className={styles.skipLink} href="#main-content">
-            Skip to main content
+            انتقل إلى المحتوى الرئيسي
           </a>
           <Header />
           <main id="main-content" className={styles.main} tabIndex={-1}>

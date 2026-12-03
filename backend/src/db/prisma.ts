@@ -1,7 +1,10 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../generated/prisma/client.js';
+import { PrismaClient, type Prisma } from '../generated/prisma/client.js';
 
 const CONNECTION_TIMEOUT_MS = 5_000;
+
+/** A client inside an interactive transaction. Repositories accept it for multi-step writes. */
+export type Tx = Prisma.TransactionClient;
 
 let prisma: PrismaClient | undefined;
 
@@ -36,4 +39,17 @@ export async function pingDatabase(): Promise<void> {
 export async function disconnectDatabase(): Promise<void> {
   await prisma?.$disconnect();
   prisma = undefined;
+}
+
+/**
+ * Runs `fn` in one interactive transaction (READ COMMITTED). Services pass the `tx` on to
+ * repository functions; they never query through it directly.
+ */
+export function runInTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return getPrisma().$transaction(fn);
+}
+
+/** Prisma unique-constraint violation (P2002). */
+export function isUniqueViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
 }

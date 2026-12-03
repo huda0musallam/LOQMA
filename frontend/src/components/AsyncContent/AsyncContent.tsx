@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import type { AsyncState } from '../../hooks/useAsync';
+import type { AsyncState } from '@/lib/hooks/useAsync';
 import styles from './AsyncContent.module.css';
 
 interface AsyncContentProps<T> {
   state: AsyncState<T>;
-  /** Shows a "Try again" button on error when provided. */
+  /** Shows a retry ("حاول مجدداً") button on error when provided. */
   onRetry?: () => void;
   /** Return true when the loaded data should be treated as empty (e.g. an empty list). */
   isEmpty?: (data: T) => boolean;
@@ -18,8 +18,8 @@ export function AsyncContent<T>({
   state,
   onRetry,
   isEmpty,
-  loadingMessage = 'Loading…',
-  emptyMessage = 'Nothing to show yet.',
+  loadingMessage = 'جارٍ التحميل…',
+  emptyMessage = 'لا توجد بيانات لعرضها بعد.',
   children,
 }: AsyncContentProps<T>) {
   switch (state.status) {
@@ -36,7 +36,7 @@ export function AsyncContent<T>({
           <p>{state.error.message}</p>
           {onRetry && (
             <button type="button" className={styles.retryButton} onClick={onRetry}>
-              Try again
+              حاول مجدداً
             </button>
           )}
         </div>

@@ -58,7 +58,7 @@ export async function apiRequest<S extends z.ZodType>(
     throw new ApiError(
       0,
       'CONFIG_ERROR',
-      'The API address is not configured. Set NEXT_PUBLIC_API_BASE_URL in frontend/.env.local.',
+      'عنوان الخادم غير مضبوط. اضبط NEXT_PUBLIC_API_BASE_URL في frontend/.env.local.',
     );
   }
 
@@ -67,6 +67,9 @@ export async function apiRequest<S extends z.ZodType>(
     response = await fetch(`${baseUrl}${path}`, {
       method,
       signal,
+      // Send cookies to the API (a session cookie, once authentication exists). The API only
+      // allows its configured frontend origins (CORS allow-list + origin check).
+      credentials: 'include',
       headers: {
         Accept: 'application/json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -75,11 +78,7 @@ export async function apiRequest<S extends z.ZodType>(
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new ApiError(
-      0,
-      'NETWORK_ERROR',
-      'Could not reach the server. Check your connection and try again.',
-    );
+    throw new ApiError(0, 'NETWORK_ERROR', 'تعذر الوصول إلى الخادم. تحقق من اتصالك وحاول مجدداً.');
   }
 
   const payload = await readJson(response);
@@ -95,20 +94,16 @@ export async function apiRequest<S extends z.ZodType>(
       ? new ApiError(
           response.status,
           'SERVER_UNAVAILABLE',
-          'The server is temporarily unavailable. Please try again.',
+          'الخادم غير متاح مؤقتاً. حاول مجدداً بعد قليل.',
         )
-      : new ApiError(response.status, 'HTTP_ERROR', `Request failed (${response.status}).`);
+      : new ApiError(response.status, 'HTTP_ERROR', `تعذر تنفيذ الطلب (${response.status}).`);
   }
 
   const envelope = successEnvelopeSchema.safeParse(payload);
   const data = response.status === 204 || !envelope.success ? undefined : envelope.data.data;
   const parsedData = schema.safeParse(data);
   if (!parsedData.success) {
-    throw new ApiError(
-      response.status,
-      'INVALID_RESPONSE',
-      'The server returned an unexpected response.',
-    );
+    throw new ApiError(response.status, 'INVALID_RESPONSE', 'أعاد الخادم استجابة غير متوقعة.');
   }
   return parsedData.data;
 }
@@ -116,5 +111,5 @@ export async function apiRequest<S extends z.ZodType>(
 export function toApiError(error: unknown): ApiError {
   return error instanceof ApiError
     ? error
-    : new ApiError(0, 'UNKNOWN_ERROR', 'Something went wrong. Please try again.');
+    : new ApiError(0, 'UNKNOWN_ERROR', 'حدث خطأ غير متوقع. حاول مجدداً.');
 }

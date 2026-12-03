@@ -53,7 +53,14 @@ export function validate<
     }
 
     if (issues.length > 0) {
-      next(new HttpError(400, 'VALIDATION_ERROR', 'Request validation failed.', issues));
+      next(
+        new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'البيانات المدخلة غير صحيحة. راجع الحقول المحددة.',
+          issues,
+        ),
+      );
       return;
     }
 

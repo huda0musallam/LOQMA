@@ -1,6 +1,7 @@
-/** Project identity and navigation. Change these once the hackathon project has a name. */
-export const APP_NAME = 'Hackathon Starter';
-export const APP_DESCRIPTION = 'Full-stack hackathon starter: Next.js, Express and PostgreSQL.';
+/** Project identity and navigation. */
+export const APP_NAME = 'لقمة';
+export const APP_DESCRIPTION =
+  'منصة عربية لتنسيق التبرع بفائض الطعام بين المطاعم والمخابز والجمعيات الخيرية في سوريا.';
 
-/** One entry per top-level page. */
-export const NAV_ITEMS = [{ href: '/', label: 'Home' }] as const;
+/** One entry per top-level page. Feature pages add their entry when they are built. */
+export const NAV_ITEMS = [{ href: '/', label: 'الرئيسية' }] as const;

@@ -15,13 +15,13 @@ interface ErrorPageProps {
 export default function ErrorPage({ reset }: ErrorPageProps) {
   return (
     <div className={styles.page} role="alert">
-      <h1>Something went wrong</h1>
-      <p>This page could not be displayed. Try again, or go back to the home page.</p>
+      <h1>حدث خطأ</h1>
+      <p>تعذر عرض هذه الصفحة. حاول مجدداً أو عد إلى الصفحة الرئيسية.</p>
       <div className={styles.actions}>
         <button type="button" className={styles.button} onClick={reset}>
-          Try again
+          حاول مجدداً
         </button>
-        <Link href="/">Back to the home page</Link>
+        <Link href="/">العودة إلى الصفحة الرئيسية</Link>
       </div>
     </div>
   );

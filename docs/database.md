@@ -4,7 +4,7 @@
 
 | Piece                           | Purpose                                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma`          | Datasource (`postgresql`) and generator. **No models yet.**                                 |
+| `prisma/schema.prisma`          | Datasource (`postgresql`) and generator. **No models yet (foundation stage).**              |
 | `prisma.config.ts`              | Prisma 7 config: schema path, migrations path, connection URL for the CLI                   |
 | `backend/src/generated/prisma/` | Generated TypeScript client (git-ignored, recreated by `npm install`)                       |
 | `backend/src/db/prisma.ts`      | The **only** `PrismaClient`, using the `pg` driver adapter; `getPrisma()`, `pingDatabase()` |
@@ -18,7 +18,7 @@ Prisma 7 notes:
 - `prisma.config.ts` loads `backend/.env`, because the backend owns database configuration.
   Variables already set in the environment win.
 - Version pinned at **7.10.1** (CLI and client must match). npm's `latest` tag currently points to
-  an 8.0 release candidate; don't upgrade to it during the hackathon.
+  an 8.0 release candidate; don't upgrade without a team decision.
 - `package.json` overrides `effect` to `3.22.6` to fix a high-severity advisory in the version the
   Prisma CLI pins. Remove the override once Prisma ships the fix.
 
@@ -55,7 +55,7 @@ disposable development database. Never run `migrate dev` or `migrate reset` agai
 
 ## Adding the first models
 
-Nothing in the schema is a real decision yet. When the idea is known:
+The schema has no models at the foundation stage. Each feature adds the models it needs:
 
 ```prisma
 model Item {

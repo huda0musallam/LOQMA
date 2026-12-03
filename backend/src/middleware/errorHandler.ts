@@ -10,7 +10,7 @@ function isClientRequestError(error: unknown): error is { status: number; type?:
 }
 
 export const notFoundHandler: RequestHandler = (_req, res) => {
-  sendError(res, 404, 'NOT_FOUND', 'Route not found.');
+  sendError(res, 404, 'NOT_FOUND', 'المسار المطلوب غير موجود.');
 };
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next) => {
@@ -26,9 +26,9 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next
 
   if (isClientRequestError(error)) {
     if (error.status === 413) {
-      sendError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request body is too large.');
+      sendError(res, 413, 'PAYLOAD_TOO_LARGE', 'حجم البيانات المرسلة أكبر من المسموح.');
     } else {
-      sendError(res, error.status, 'BAD_REQUEST', 'Malformed request.');
+      sendError(res, error.status, 'BAD_REQUEST', 'صيغة الطلب غير صحيحة.');
     }
     return;
   }
@@ -43,5 +43,5 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next
         ? { name: error.name, message: error.message, stack: error.stack }
         : String(error),
   });
-  sendError(res, 500, 'INTERNAL_ERROR', 'Something went wrong. Please try again later.');
+  sendError(res, 500, 'INTERNAL_ERROR', 'حدث خطأ غير متوقع. حاول مجدداً لاحقاً.');
 };

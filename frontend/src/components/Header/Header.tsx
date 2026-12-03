@@ -10,7 +10,7 @@ export function Header() {
         <Link href="/" className={styles.brand}>
           {APP_NAME}
         </Link>
-        <nav aria-label="Main">
+        <nav aria-label="القائمة الرئيسية">
           <NavLinks />
         </nav>
       </div>

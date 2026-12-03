@@ -25,7 +25,7 @@ describe('unknown routes', () => {
     expect(response.body).toEqual({
       error: {
         code: 'NOT_FOUND',
-        message: 'Route not found.',
+        message: 'المسار المطلوب غير موجود.',
         requestId: response.headers['x-request-id'],
       },
     });
@@ -42,7 +42,7 @@ describe('malformed JSON bodies', () => {
     expect(response.status).toBe(400);
     expect(response.body.error).toMatchObject({
       code: 'BAD_REQUEST',
-      message: 'Malformed request.',
+      message: 'صيغة الطلب غير صحيحة.',
     });
   });
 });

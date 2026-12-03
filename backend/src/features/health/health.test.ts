@@ -32,7 +32,7 @@ describe('GET /api/health/ready', () => {
     expect(response.status).toBe(503);
     expect(response.body.error).toMatchObject({
       code: 'SERVICE_UNAVAILABLE',
-      message: 'The database is not reachable.',
+      message: 'تعذر الاتصال بقاعدة البيانات.',
     });
     expect(JSON.stringify(response.body)).not.toMatch(/ECONNREFUSED|secret/);
   });

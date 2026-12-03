@@ -6,11 +6,31 @@
 
 ## Project Status
 
-**Status:** Initial development / MVP  
+**Stage:** Project foundation (starter architecture). **No business features are implemented yet.**  
 **Initial target market:** Syria  
 **Primary interface language:** Arabic (RTL)
 
-This repository is being developed using an existing full-stack starter. Features, setup commands, and implementation details should be updated as they are verified in the repository.
+The repository currently provides the technical foundation only: a working Next.js frontend, an
+Express API, Prisma/PostgreSQL configuration, shared tooling, and documentation. The LOQMA features
+described below (accounts, organizations, food listings, reservations, reports, admin tools,
+impact statistics) are **planned** and are built separately by team members as assigned tasks.
+
+### Implemented (foundation)
+
+| Area     | What exists                                                                                                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend  | Express 5 app/server split, Zod-validated env, `validate()` request validation, `{ data }` / `{ error }` envelope, central error handling, request IDs and safe logs, helmet, credentialed CORS allow-list, CSRF origin check, reusable rate limiter, `/api/health` and `/api/health/ready` |
+| Database | Prisma 7 configured for PostgreSQL/Neon (pooled `DATABASE_URL`, direct `DIRECT_URL` for migrations), one shared client, transaction helper. **No models or migrations yet.**                                                                                                                |
+| Frontend | Next.js App Router, Arabic `lang="ar"` / `dir="rtl"` layout, Arabic font stack, design tokens, header/footer, Arabic 404 and error pages, API client, async-state pattern, one foundation page showing the backend connection status                                                        |
+| Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest (+ Supertest, Testing Library), single `npm run check`                                                                                                                                                                                 |
+
+### Planned (not implemented)
+
+Authentication and sessions, organization registration and verification, food listings and
+photos, reservations (immediate hold, handover, receipt), reports and moderation, audit log,
+admin dashboard, impact statistics, and every page for these. An unfinished early draft of some
+of this backend code is kept, outside the build, in `archive/business-draft/` (see its README); it
+is reference material, not a source of truth.
 
 ## Problem
 
@@ -37,7 +57,9 @@ Restaurants and bakeries may have surplus food that is still suitable for donati
 
 The MVP does not include individual donors, hotels, wedding halls, catering companies, payments, driver tracking, AI recommendations, or in-app chat unless the product scope is explicitly revised.
 
-## Core Features
+## Planned Features
+
+These describe the approved MVP scope. None of them is implemented yet.
 
 ### Donor features
 
@@ -70,7 +92,7 @@ The MVP does not include individual donors, hotels, wedding halls, catering comp
 - Review reports and complaints.
 - Record moderation actions.
 
-## Reservation Flow
+## Reservation Flow (planned)
 
 The selected MVP reservation approach is **immediate quantity hold**.
 
@@ -100,7 +122,7 @@ Unknown information must not be invented. The donor is responsible for the accur
 
 ## Technology Stack
 
-The approved project stack is:
+The approved project stack (installed: Next.js 16.5, React 19, Express 5, Zod 4, Prisma 7.10.1, TypeScript 6.0, ESLint 9, Vitest 5):
 
 | Layer                    | Technology                            |
 | ------------------------ | ------------------------------------- |
@@ -117,6 +139,8 @@ The approved project stack is:
 The actual repository structure and installed package versions are authoritative. Do not assume a script or command exists until it has been checked in the relevant `package.json`.
 
 ## Key Technical Decisions
+
+These decisions are approved for the features that will be built; they are not implemented yet.
 
 ### Authentication
 
@@ -152,63 +176,123 @@ Before changing the code:
 
 Do not create a second application, duplicate the starter, change the approved stack, deploy, or create paid resources without explicit approval.
 
-## Getting Started
+## Repository Structure
 
-This project uses an existing starter, so exact commands depend on the repository's current structure and package scripts.
+```text
+LOQMA/
+├── backend/                         # Express 5 API (npm workspace)
+│   ├── .env.example                 # backend env template (copy to backend/.env)
+│   └── src/
+│       ├── app.ts                   # builds the Express app (used by server and tests)
+│       ├── server.ts                # env → DB client → listen; graceful shutdown
+│       ├── config/env.ts            # Zod-validated environment variables
+│       ├── db/prisma.ts             # the single Prisma client, ping, transaction helper
+│       ├── routes/index.ts          # mounts feature routers under /api
+│       ├── features/health/         # reference feature: routes → controller → service (+ tests)
+│       ├── middleware/              # requestLogger, validate, errorHandler, originCheck, rateLimit
+│       ├── lib/                     # response envelope + HttpError, logger, shared Zod helpers
+│       ├── types/                   # global type declarations (Express locals)
+│       └── generated/prisma/        # generated Prisma client (git-ignored)
+├── frontend/                        # Next.js App Router app (npm workspace)
+│   ├── .env.example                 # frontend env template (copy to frontend/.env.local)
+│   └── src/
+│       ├── app/                     # routes: layout (ar/rtl), foundation page, 404, error
+│       ├── components/              # shared UI: Header, Footer, AsyncContent
+│       ├── features/                # feature code shared by several routes (empty for now)
+│       ├── lib/                     # api/ (the only API client), hooks/ (useAsync)
+│       ├── types/                   # shared TypeScript types (empty for now)
+│       ├── config/site.ts           # app name, description, navigation
+│       └── styles/                  # tokens.css (design tokens), global.css
+├── prisma/schema.prisma             # generator + datasource; no models yet
+├── prisma.config.ts                 # Prisma 7 config: schema, migrations path, CLI connection URL
+├── docs/                            # architecture, API contract, database, deployment
+├── archive/business-draft/          # untracked early draft of business code, outside the build
+├── CLAUDE.md                        # rules for Claude and contributors
+└── package.json                     # workspaces and root scripts
+```
+
+Backend code is organized **by feature** (`backend/src/features/<name>/`), so team members can
+work on separate features with few merge conflicts. See [docs/architecture.md](docs/architecture.md).
+
+## Getting Started
 
 ### 1. Prerequisites
 
-Install the versions required by the repository:
-
-- Node.js (check `package.json` engines or project configuration).
-- The package manager used by the repository (npm, pnpm, or yarn).
-- Access to a development PostgreSQL database, if database-backed features are being run.
+- Node.js `^22.22.2` or `>=24.15` (see `engines` in `package.json`).
+- npm 10+ (the repository uses npm workspaces and `package-lock.json`).
+- A PostgreSQL database for database-backed work: a Neon development branch, or a local server
+  (`npx prisma dev --detach` starts one). The health page works without a database.
 
 ### 2. Install dependencies
 
-Open a terminal in the repository root and inspect the package manager and workspace configuration first. Then run the appropriate install command for the existing project.
-
-Examples (use only the one matching the repository lockfile):
+From the repository root:
 
 ```bash
 npm install
-# or
-pnpm install
-# or
-yarn install
 ```
 
-These commands install the dependencies declared by the project. Do not run all three.
+This installs both workspaces and runs `prisma generate` (creates the Prisma client in
+`backend/src/generated/prisma`).
 
 ### 3. Configure environment variables
 
-Create the required local `.env` files based on the existing `.env.example` files and application configuration. Do not commit real credentials.
-
-Typical backend database variables may include:
-
-```env
-DATABASE_URL=
-DIRECT_URL=
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
 ```
 
-The exact variables depend on the installed Prisma version and repository configuration. Keep database credentials and private secrets on the backend only. Never expose them through `NEXT_PUBLIC_` variables.
+| Variable                   | App      | Required  | Purpose                                                                    |
+| -------------------------- | -------- | --------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`             | backend  | **yes**   | PostgreSQL URL used by the API. On Neon: the **pooled** URL (`-pooler`)    |
+| `DIRECT_URL`               | backend  | Neon only | Direct (non-pooled) URL, used only by Prisma migrations                    |
+| `CORS_ORIGINS`             | backend  | **yes**   | Comma-separated frontend origins, e.g. `http://localhost:3000`             |
+| `PORT`                     | backend  | no (4000) | API port; hosts usually inject it                                          |
+| `NODE_ENV`                 | backend  | no        | `development` / `test` / `production`                                      |
+| `NEXT_PUBLIC_API_BASE_URL` | frontend | **yes**   | Express API origin, e.g. `http://localhost:4000`. Public, inlined at build |
+
+Real env files are git-ignored. Database credentials stay in `backend/.env` only; never put them
+in `NEXT_PUBLIC_*` variables, commits or chat. The backend refuses to start with a clear message
+if a required variable is missing (it never prints the database URL).
 
 ### 4. Run the application
 
-Check the root and app-level `package.json` files for the actual scripts. Use the documented development scripts for the frontend and backend. Do not assume ports or script names without checking the repository.
+```bash
+npm run dev:backend    # terminal 1 → http://localhost:4000
+npm run dev:frontend   # terminal 2 → http://localhost:3000
+```
+
+Open http://localhost:3000: the "الاتصال بالخادم" card shows whether the API is reachable.
+http://localhost:4000/api/health checks the API; http://localhost:4000/api/health/ready also
+checks the database.
+
+## Commands
+
+Run from the repository root.
+
+| Command                                   | What it does                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| `npm run dev:backend` / `dev:frontend`    | Start each app in watch mode (independently)                       |
+| `npm run typecheck`                       | TypeScript checks in both workspaces                               |
+| `npm run lint`                            | ESLint in both workspaces                                          |
+| `npm run format` / `format:check`         | Prettier: rewrite / check formatting                               |
+| `npm test`                                | Vitest in both workspaces (no database needed)                     |
+| `npm run build`                           | Backend `tsc` build and Next.js production build                   |
+| `npm run check`                           | db:validate + typecheck + lint + format:check + test + build       |
+| `npm run db:validate` / `db:format`       | Validate / format `prisma/schema.prisma` (no database needed)      |
+| `npm run db:generate`                     | Regenerate the Prisma client after schema changes                  |
+| `npm run db:migrate:dev -- --name <name>` | Create and apply a migration — **development database only**       |
+| `npm run db:migrate:status` / `deploy`    | Inspect / apply committed migrations (confirm the target DB first) |
+
+Per workspace: `npm run <script> -w backend` or `-w frontend`. Add a dependency with
+`npm install <pkg> -w backend|frontend` (explain why in the pull request).
 
 ## Testing and Quality Checks
 
-Use the scripts that actually exist in the repository. Depending on the current setup, checks may include:
+`npm run check` must pass before merging. Backend tests use Supertest and mock the database;
+frontend tests use Testing Library. Tests that need a real database must use a dedicated test
+database, never Neon production.
 
-- TypeScript type checking.
-- ESLint.
-- Prettier.
-- Vitest unit and integration tests.
-- Prisma schema validation and migration checks.
-- Frontend and backend production builds.
-
-Important cases to test:
+As features are built, add tests for the cases in `CLAUDE.md` §15, including:
 
 - Authentication and session expiration/revocation.
 - Role-based access and resource ownership.
@@ -221,18 +305,33 @@ Important cases to test:
 
 Do not report a check as passing unless it has actually been run and verified.
 
+## Team Development Notes
+
+- **Start from the contract.** Add the endpoint to [docs/API-CONTRACT.md](docs/API-CONTRACT.md)
+  first; then frontend and backend can work in parallel.
+- **Backend feature:** create `backend/src/features/<name>/` with `routes`, `controller` (or thin
+  handlers in routes), `service`, `schemas`, `repository` and tests, following `features/health`.
+  Mount it with one line in `backend/src/routes/index.ts`.
+- **Frontend feature:** pages in `frontend/src/app/<route>/`, API functions with Zod schemas in
+  `src/lib/api/` or `src/features/<name>/`, shared UI in `src/components/`.
+- **Database:** add the models a feature needs to `prisma/schema.prisma` and create its migration
+  on a development database. One person merges schema changes at a time to avoid conflicting
+  migrations.
+- Shared files (`routes/index.ts`, `config/site.ts`, `tokens.css`) should get small, one-line
+  additions to keep merges easy.
+
 ## Documentation
 
-Project documentation may include:
+| Document                                     | Contents                                               |
+| -------------------------------------------- | ------------------------------------------------------ |
+| [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions               |
+| [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security |
+| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health only for now) |
+| [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions          |
+| [docs/deployment.md](docs/deployment.md)     | Settings each part needs when it is deployed           |
 
-- `CLAUDE.md` — project-specific coding rules and instructions for Claude.
-- `README.md` — project overview and developer setup.
-- `SDLC.md` — development lifecycle and delivery process.
-- `SRS.md` — approved software requirements.
-- `SDD.md` or `SYSTEM-DESIGN.md` — system architecture and detailed design.
-- `API-CONTRACT.md` — API routes, schemas, and response contracts.
-
-Keep documentation consistent with the actual implementation. Do not create duplicate documents when an equivalent canonical document already exists.
+Keep documentation consistent with the implementation. Requirements documents (SRS, design) can
+be added under `docs/` when they are written; do not create duplicates of existing documents.
 
 ## Contributing and Development Workflow
 
