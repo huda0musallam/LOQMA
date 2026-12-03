@@ -2,9 +2,9 @@
 
 Project-specific instructions for building and maintaining LOQMA. Read this file before making changes. Read `README.md` for the project overview and setup guidance.
 
-## Current Stage: Project Foundation Only
+## Current Stage: Foundation and First Backend Features
 
-The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware and the `/api/health` endpoints. **Not implemented:** authentication, organizations, food listings, reservations, reports, impact, audit and admin features, their database models, and their pages.
+The repository is a **technical foundation with its first backend features** (API only; no pages for them yet). Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration in two steps (sign-up, then profile completion), sign-in, sign-out, sessions; models `Organization`, `User`, `Session`), organization review by admins (`/api/admin/organizations`, the organization's own view at `/api/organizations/my/review`, the create-admin script; model `AdminAction`), food listings with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry, photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`: immediate hold, cancellation, handover, receipt confirmation, expiry; model `PickupReservation`), today's public impact (`/api/impact/today`: quantities confirmed as received, per unit), reports (`/api/reports`, `/api/admin/reports`: about a donation or a reservation, decided by admins; model `Report`), and admin oversight (`/api/admin/donations`, `/api/admin/reservations`: all donations and reservations, removing a donation with a recorded reason). **Not implemented:** the other impact statistics and dashboards, a general audit log, their database models, and the pages of all these features.
 
 - Do not implement a business feature unless the current task explicitly assigns it. Sections 7–12 describe approved requirements and decisions for when those features are assigned; they are not a request to build them.
 - Do not add Prisma models or migrations outside an assigned feature.
@@ -61,7 +61,7 @@ Before editing:
 - The frontend communicates with Express through a centralized API client.
 - Prisma and database access stay in the backend.
 - Never connect browser code directly to Neon.
-- Do not duplicate Express endpoints as Next.js Route Handlers.
+- Do not duplicate Express endpoints as Next.js Route Handlers. The one exception is the generic pass-through proxy `frontend/src/app/api/[...path]/route.ts` (no endpoint list, no business logic), which keeps the session cookie first-party on the frontend host; see `docs/architecture.md`.
 - Keep controllers thin; place business logic in services.
 - Reuse the existing repository structure where practical. Do not restructure working code for cosmetic reasons.
 
@@ -421,18 +421,19 @@ backend/src/
   routes/index.ts        mounts feature routers under /api (one line per feature)
   features/<name>/       <name>.routes.ts, .controller.ts, .service.ts, .schemas.ts, .repository.ts, .test.ts
   middleware/            requestLogger, validate, errorHandler, originCheck, rateLimit
-  lib/                   http envelope + HttpError, logger, shared Zod helpers (schemas.ts)
+  lib/                   http envelope + HttpError, logger, shared Zod helpers (schemas.ts), Syrian day (syriaTime.ts)
   types/                 global declarations (Express Locals)
+  testing/               test-only in-memory repositories shared by API tests (not built)
 frontend/src/
   app/                   routes; page-only components in app/<route>/_components/
   components/            shared UI components
   features/<name>/       feature code shared by several routes
-  lib/api/               client.ts (the only fetch) + one function per endpoint
+  lib/api/               client.ts (the only fetch for API calls) + one function per endpoint; proxy.ts (the /api pass-through)
   lib/hooks/             useAsync and other shared hooks
   types/                 shared types
   config/site.ts         app name, description, navigation
   styles/                tokens.css (design tokens), global.css (Tailwind import + @theme mapping)
-prisma/schema.prisma     models (none yet); prisma.config.ts holds connection URLs (Prisma 7)
+prisma/schema.prisma     models (auth, review, listings, reservations, reports); prisma.config.ts holds connection URLs (Prisma 7)
 ```
 
 The backend is organized **by feature**, not by layer, so team members can work on separate features with few merge conflicts. Do not introduce top-level `controllers/` or `services/` folders. Do not add new layers, folders or dependencies without a concrete need, and explain any new dependency.
@@ -462,7 +463,7 @@ The backend is organized **by feature**, not by layer, so team members can work 
 - Use `next/link` for navigation and `<button>` for actions. Style with Tailwind utilities mapped to the LOQMA tokens (`styles/tokens.css` → `@theme` in `styles/global.css`); no hardcoded colors or Tailwind default palette. shadcn/ui components go in `components/ui/` restyled to `DESIGN.md`; Motion only in Client Components.
 - RTL: use logical CSS properties (`margin-inline-start`, `inset-inline-end`, `text-align: start`), never `left`/`right`.
 - Semantic HTML, labelled controls, visible focus, keyboard access, no horizontal overflow at 360px.
-- `NEXT_PUBLIC_*` values are public and inlined at build time.
+- `NEXT_PUBLIC_*` values are public and inlined at build time. The API origin is the server-only `API_ORIGIN`; browsers call the same-origin `/api/*`, never the API host.
 - This is Next.js 16: read the guides bundled in `node_modules/next/dist/docs/` before writing Next.js code. `agentRules: false` and `experimental.agentUpgrade: false` in `frontend/next.config.ts` stop `next dev` from generating `frontend/AGENTS.md`; agent instructions live in the root `AGENTS.md`.
 - `AGENTS.md` (repository root) is a condensed version of this file for other AI agents. When these rules change, update it too.
 

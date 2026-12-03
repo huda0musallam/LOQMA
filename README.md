@@ -6,29 +6,32 @@
 
 ## Project Status
 
-**Stage:** Project foundation (starter architecture). **No business features are implemented yet.**  
+**Stage:** Project foundation plus the first backend features (API only; no pages for them yet).  
 **Initial target market:** Syria  
 **Primary interface language:** Arabic (RTL)
 
-The repository currently provides the technical foundation only: a working Next.js frontend, an
-Express API, Prisma/PostgreSQL configuration, shared tooling, and documentation. The LOQMA features
-described below (accounts, organizations, food listings, reservations, reports, admin tools,
-impact statistics) are **planned** and are built separately by team members as assigned tasks.
+The repository provides the technical foundation (a working Next.js frontend, an Express API,
+Prisma/PostgreSQL configuration, shared tooling, documentation) and the first backend feature:
+authentication, organization review by admins, food listings ("donations") with their
+photo, reservations, today's public impact numbers, reports, and admin oversight of donations
+and reservations. The other LOQMA features described below (dashboards) and every page for
+them are **planned**
+and are built separately by team members as assigned tasks.
 
 ### Implemented (foundation)
 
-| Area     | What exists                                                                                                                                                                                                                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend  | Express 5 app/server split, Zod-validated env, `validate()` request validation, `{ data }` / `{ error }` envelope, central error handling, request IDs and safe logs, helmet, credentialed CORS allow-list, CSRF origin check, reusable rate limiter, `/api/health` and `/api/health/ready` |
-| Database | Prisma 7 configured for PostgreSQL/Neon (pooled `DATABASE_URL`, direct `DIRECT_URL` for migrations), one shared client, transaction helper. **No models or migrations yet.**                                                                                                                |
-| Frontend | Next.js App Router, Arabic `lang="ar"` / `dir="rtl"` layout, IBM Plex Sans Arabic, Tailwind CSS v4 with the LOQMA design tokens, header/footer, Arabic 404 and error pages, API client, async-state pattern, one foundation page showing the backend connection status                      |
-| Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest (+ Supertest, Testing Library), single `npm run check`                                                                                                                                                                                 |
+| Area     | What exists                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend  | Express 5 app/server split, Zod-validated env, `validate()` request validation, `{ data }` / `{ error }` envelope, central error handling, request IDs and safe logs, helmet, credentialed CORS allow-list, CSRF origin check, reusable rate limiter, `/api/health` and `/api/health/ready`, authentication under `/api/auth` (registration in two steps: a short sign-up, then the organization profile; sign-in, sign-out, `me`; hashed session token in an `HttpOnly` cookie), organization review under `/api/admin/organizations` (list, details, approve/reject/suspend with an audit record), a script that creates admin accounts, food listings under `/api/donations` (public search, publishing by approved restaurants and bakeries, editing, cancelling, expiry at the pickup deadline, one photo per listing stored in PostgreSQL: JPEG/PNG/WebP up to 2 MB, recognized by content), reservations under `/api/reservations` (immediate quantity hold, cancellation, handover by the donor, receipt confirmation by the charity, expiry), today's public impact under `/api/impact/today` (quantities charities confirmed as received, per unit), reports under `/api/reports` and `/api/admin/reports` (about a donation or a reservation, reviewed and decided by admins), admin oversight under `/api/admin/donations` and `/api/admin/reservations` (all donations and reservations; removing a donation with a recorded reason) |
+| Database | Prisma 7 configured for PostgreSQL/Neon (pooled `DATABASE_URL`, direct `DIRECT_URL` for migrations), one shared client, transaction helper. Models so far: `Organization`, `User`, `Session`, `AdminAction`, `FoodListing`, `FoodImage`, `PickupReservation`, `Report`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Frontend | Next.js App Router, Arabic `lang="ar"` / `dir="rtl"` layout, IBM Plex Sans Arabic, Tailwind CSS v4 with the LOQMA design tokens, header/footer, Arabic 404 and error pages, API client, async-state pattern, one foundation page showing the backend connection status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest (+ Supertest, Testing Library), single `npm run check`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ### Planned (not implemented)
 
-Authentication and sessions, organization registration and verification, food listings and
-photos, reservations (immediate hold, handover, receipt), reports and moderation, audit log,
-admin dashboard, impact statistics, and every page for these. An unfinished early draft of some
+Sign-in and registration pages, the admin review pages, the donation and reservation pages,
+the report and admin oversight pages, a general audit log,
+admin dashboard, impact statistics beyond today and per organization, and every page for these. An unfinished early draft of some
 of this backend code is kept, outside the build, in `archive/business-draft/` (see its README); it
 is reference material, not a source of truth.
 
@@ -59,7 +62,11 @@ The MVP does not include individual donors, hotels, wedding halls, catering comp
 
 ## Planned Features
 
-These describe the approved MVP scope. None of them is implemented yet.
+These describe the approved MVP scope. The backend API covers the donor and charity features below,
+organization review (approve, reject or suspend, with a recorded reason), reports (admins
+resolve or dismiss them with a note) and admin oversight (listing every donation and
+reservation, removing a donation with a recorded reason); see
+[Project Status](#project-status). No feature has its pages yet.
 
 ### Donor features
 
@@ -92,7 +99,7 @@ These describe the approved MVP scope. None of them is implemented yet.
 - Review reports and complaints.
 - Record moderation actions.
 
-## Reservation Flow (planned)
+## Reservation Flow
 
 The selected MVP reservation approach is **immediate quantity hold**.
 
@@ -101,7 +108,7 @@ The selected MVP reservation approach is **immediate quantity hold**.
 3. The restaurant confirms handover when the food is collected.
 4. The charity confirms the actual quantity received.
 5. A permitted cancellation before handover releases the held quantity.
-6. A reservation that passes its pickup deadline without handover expires according to the implemented expiry policy.
+6. A reservation that passes its pickup deadline without handover expires and its quantity returns to the listing; the listing is closed (see `docs/architecture.md`).
 
 Partial reservations are supported. More than one charity may reserve portions of the same listing while quantity remains available. The backend must use a transaction and concurrency-safe logic to prevent over-reservation.
 
@@ -204,7 +211,7 @@ LOQMA/
 │       ├── types/                   # shared TypeScript types (empty for now)
 │       ├── config/site.ts           # app name, description, navigation
 │       └── styles/                  # tokens.css (LOQMA tokens), global.css (Tailwind + @theme)
-├── prisma/schema.prisma             # generator + datasource; no models yet
+├── prisma/schema.prisma             # generator, datasource and models
 ├── prisma.config.ts                 # Prisma 7 config: schema, migrations path, CLI connection URL
 ├── docs/                            # architecture, API contract, database, deployment
 ├── archive/business-draft/          # untracked early draft of business code, outside the build
@@ -243,14 +250,14 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env.local
 ```
 
-| Variable                   | App      | Required  | Purpose                                                                    |
-| -------------------------- | -------- | --------- | -------------------------------------------------------------------------- |
-| `DATABASE_URL`             | backend  | **yes**   | PostgreSQL URL used by the API. On Neon: the **pooled** URL (`-pooler`)    |
-| `DIRECT_URL`               | backend  | Neon only | Direct (non-pooled) URL, used only by Prisma migrations                    |
-| `CORS_ORIGINS`             | backend  | **yes**   | Comma-separated frontend origins, e.g. `http://localhost:3000`             |
-| `PORT`                     | backend  | no (4000) | API port; hosts usually inject it                                          |
-| `NODE_ENV`                 | backend  | no        | `development` / `test` / `production`                                      |
-| `NEXT_PUBLIC_API_BASE_URL` | frontend | **yes**   | Express API origin, e.g. `http://localhost:4000`. Public, inlined at build |
+| Variable       | App      | Required  | Purpose                                                                                                  |
+| -------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL` | backend  | **yes**   | PostgreSQL URL used by the API. On Neon: the **pooled** URL (`-pooler`)                                  |
+| `DIRECT_URL`   | backend  | Neon only | Direct (non-pooled) URL, used only by Prisma migrations                                                  |
+| `CORS_ORIGINS` | backend  | **yes**   | Comma-separated frontend origins (CSRF origin check), e.g. `http://localhost:3000`                       |
+| `PORT`         | backend  | no (4000) | API port; hosts usually inject it                                                                        |
+| `NODE_ENV`     | backend  | no        | `development` / `test` / `production`                                                                    |
+| `API_ORIGIN`   | frontend | **yes**   | Express API origin for the `/api` proxy, e.g. `http://localhost:4000`. Server-only, read at request time |
 
 Real env files are git-ignored. Database credentials stay in `backend/.env` only; never put them
 in `NEXT_PUBLIC_*` variables, commits or chat. The backend refuses to start with a clear message
@@ -263,7 +270,9 @@ npm run dev:backend    # terminal 1 → http://localhost:4000
 npm run dev:frontend   # terminal 2 → http://localhost:3000
 ```
 
-Open http://localhost:3000: the "الاتصال بالخادم" card shows whether the API is reachable.
+Open http://localhost:3000: the "الاتصال بالخادم" card shows whether the API is reachable. The
+browser calls `/api/*` on port 3000, and Next.js forwards those requests to `API_ORIGIN` (see
+[docs/architecture.md](docs/architecture.md)).
 http://localhost:4000/api/health checks the API; http://localhost:4000/api/health/ready also
 checks the database.
 
@@ -284,6 +293,7 @@ Run from the repository root.
 | `npm run db:generate`                     | Regenerate the Prisma client after schema changes                  |
 | `npm run db:migrate:dev -- --name <name>` | Create and apply a migration — **development database only**       |
 | `npm run db:migrate:status` / `deploy`    | Inspect / apply committed migrations (confirm the target DB first) |
+| `npm run db:seed`                         | Fill a **development** database with demo data (docs/database.md)  |
 
 Per workspace: `npm run <script> -w backend` or `-w frontend`. Add a dependency with
 `npm install <pkg> -w backend|frontend` (explain why in the pull request).
@@ -324,14 +334,14 @@ Do not report a check as passing unless it has actually been run and verified.
 
 ## Documentation
 
-| Document                                     | Contents                                               |
-| -------------------------------------------- | ------------------------------------------------------ |
-| [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions               |
-| [AGENTS.md](AGENTS.md)                       | Condensed rules for AI coding agents                   |
-| [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security |
-| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health only for now) |
-| [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions          |
-| [docs/deployment.md](docs/deployment.md)     | Settings each part needs when it is deployed           |
+| Document                                     | Contents                                                                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [CLAUDE.md](CLAUDE.md)                       | Project rules, decisions and conventions                                                                                        |
+| [AGENTS.md](AGENTS.md)                       | Condensed rules for AI coding agents                                                                                            |
+| [docs/architecture.md](docs/architecture.md) | Boundaries, request flow, folder conventions, security                                                                          |
+| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | Endpoints and response contracts (health, auth, organization review, donations, reservations, impact, reports, admin oversight) |
+| [docs/database.md](docs/database.md)         | Prisma 7, Neon setup, migrations, conventions                                                                                   |
+| [docs/deployment.md](docs/deployment.md)     | Settings each part needs when it is deployed                                                                                    |
 
 Keep documentation consistent with the implementation. Requirements documents (SRS, design) can
 be added under `docs/` when they are written; do not create duplicates of existing documents.

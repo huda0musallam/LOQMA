@@ -4,7 +4,7 @@
 
 | Piece                           | Purpose                                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma`          | Datasource (`postgresql`) and generator. **No models yet (foundation stage).**              |
+| `prisma/schema.prisma`          | Datasource, generator and models (auth, organization review, food listings)                 |
 | `prisma.config.ts`              | Prisma 7 config: schema path, migrations path, connection URL for the CLI                   |
 | `backend/src/generated/prisma/` | Generated TypeScript client (git-ignored, recreated by `npm install`)                       |
 | `backend/src/db/prisma.ts`      | The **only** `PrismaClient`, using the `pg` driver adapter; `getPrisma()`, `pingDatabase()` |
@@ -53,9 +53,52 @@ Any other PostgreSQL works with just `DATABASE_URL`.
 `migrate dev` may ask to **reset** the database when it detects drift. Only accept that on a
 disposable development database. Never run `migrate dev` or `migrate reset` against production.
 
-## Adding the first models
+## Demo data
 
-The schema has no models at the foundation stage. Each feature adds the models it needs:
+`npm run db:seed` fills a **development** database with a data set for trying the API by hand
+(`backend/src/scripts/seedDemo.ts`; the rows are built in `demoData.ts`). It needs every
+migration applied. It creates 14 accounts that all share the password `Loqma-Demo-2026`:
+
+| Email (`…@loqma.example`)  | Account                                     |
+| -------------------------- | ------------------------------------------- |
+| `admin`                    | Administrator                               |
+| `sham`, `qalaa`            | Approved restaurants (Damascus, Aleppo)     |
+| `yasmin`, `amir`           | Approved bakeries (Damascus, Homs)          |
+| `khair`, `baraka`, `amal`  | Approved charities (Damascus, Aleppo, Homs) |
+| `bahr`, `nour`             | Restaurant and charity waiting for review   |
+| `nakhil`                   | Rejected restaurant                         |
+| `furat`                    | Bakery suspended after a report             |
+| `new-donor`, `new-charity` | Signed up, profile not completed yet        |
+
+With them come 17 donations and 17 reservations in every status (open, fully reserved, handed
+over, confirmed today and on earlier days, expired, cancelled by the donor, removed by an
+admin), 6 reports (3 open, 2 resolved, 1 dismissed) and the admin decisions behind the
+statuses. No photos are seeded: upload one through the API.
+
+- **Run it again on another day.** A donation is only open until midnight (Syria time), so
+  the open donations and today's impact numbers are built around the moment of the run. The
+  script refuses to run in the last minutes before midnight.
+- **Every run resets the demo data**: the demo accounts go back to their starting state, and
+  the donations of the demo organizations are replaced together with their photos,
+  reservations, reports and admin decisions, including anything added to them by hand.
+  Accounts and donations that are not demo data are left alone. On a database shared by the
+  team, this resets the demo data for everyone.
+- **Never on production.** The password is public, so the script refuses to run when
+  `NODE_ENV` is `production`, and it is left out of the production build. Set `DEMO_PASSWORD`
+  (at least 12 characters) for one run to use another password.
+- The script writes directly to the database, because the data set holds states no request can
+  produce on the same day (expired donations, receipts of earlier days). `demoData.test.ts`
+  holds those rows to the rules the services enforce.
+
+## Adding models
+
+The schema holds the authentication models (`Organization`, `User`, `Session`), `AdminAction`
+(the audit record of admin decisions: organization reviews and removed listings), `FoodListing` (surplus food published by
+a restaurant or bakery; "donation" in the API), `FoodImage` (its photo: the bytes are in their
+own table so listing queries never load them), `PickupReservation` (a quantity of a listing
+held by a charity, with its handover and its confirmed received quantity) and `Report` (a
+complaint about a listing or a reservation, with the admin's decision). Each further feature
+adds the models it needs, following the same conventions:
 
 ```prisma
 model Item {
@@ -77,12 +120,17 @@ snake_case table names. Replace it with the real domain.)
 4. Query only from `features/<name>/<name>.repository.ts` via `getPrisma()`. Select only the fields
    you need, and use `getPrisma().$transaction(...)` for multi-step writes.
 5. Add unique constraints, foreign keys and indexes in the schema to enforce invariants.
+6. Prisma cannot declare CHECK constraints. Create the migration with `--create-only`, add them by
+   hand at the end of its SQL (see `food_listings`: quantities stay between 0 and the total), then
+   apply it with `npm run db:migrate:dev` and run `npm run db:generate`.
 
 Team rule: one person merges schema changes at a time. Two people creating migrations in
 parallel produces conflicting migration folders.
 
 ## Tests
 
-Automated tests never use a real database. `health.test.ts` mocks `db/prisma.js`. If you add
+Automated tests never use a real database. `health.test.ts` mocks `db/prisma.js`; the donation,
+reservation, impact and report tests replace their repositories with the in-memory store in
+`backend/src/testing/memoryStore.ts` (test-only, excluded from the build). If you add
 database integration tests later, give them a separate test database through their own
 environment variable. Never point them at Neon production.
