@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth/context';
 import { apiFieldErrors, apiMessage } from '@/features/auth/form-errors';
-import { LoadingState } from '@/shared/components';
+import { LoadingState } from '@/components';
 import styles from '../auth.module.css';
 
 function LoginForm() {

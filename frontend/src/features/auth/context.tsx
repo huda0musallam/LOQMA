@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { useAsync } from '@/shared/hooks/useAsync';
+import { useAsync } from '@/lib/hooks/useAsync';
 import { getCurrentUser, login as loginRequest, logoutRequest, register as registerRequest } from './service';
 import type { RegisterInput, User } from './types';
 

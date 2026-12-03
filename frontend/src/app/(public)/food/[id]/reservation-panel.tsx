@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
-import { ApiError } from '@/shared/api/client';
+import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/features/auth/context';
 import type { Donation } from '@/features/food/types';
 import { createReservation } from '@/features/reservations/service';
 import type { Reservation } from '@/features/reservations/types';
-import { StatusBadge } from '@/shared/components';
+import { StatusBadge } from '@/components';
 import styles from './detail.module.css';
 
 export function ReservationPanel({donation,onChanged}:{donation:Donation;onChanged:()=>void}){

@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/context';
 import { getCharityDashboard } from '@/features/reservations/service';
-import { useAsync } from '@/shared/hooks/useAsync';
-import { EmptyState, ErrorState, LoadingState, StatusBadge } from '@/shared/components';
+import { useAsync } from '@/lib/hooks/useAsync';
+import { EmptyState, ErrorState, LoadingState, StatusBadge } from '@/components';
 import styles from '../charity.module.css';
 
 const loadDashboard=(signal:AbortSignal)=>getCharityDashboard(signal);

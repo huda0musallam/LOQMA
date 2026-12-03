@@ -2,6 +2,14 @@
 
 Project-specific instructions for building and maintaining LOQMA. Read this file before making changes. Read `README.md` for the project overview and setup guidance.
 
+## Current Stage: Project Foundation Only
+
+The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware and the `/api/health` endpoints. **Not implemented:** authentication, organizations, food listings, reservations, reports, impact, audit and admin features, their database models, and their pages.
+
+- Do not implement a business feature unless the current task explicitly assigns it. Sections 7–12 describe approved requirements and decisions for when those features are assigned; they are not a request to build them.
+- Do not add Prisma models or migrations outside an assigned feature.
+- `archive/business-draft/` holds an untracked, unfinished, untested draft of some backend features. It is reference material only: never import from it, never apply its migration, and do not treat it as the current design. Reuse a file only when the assigned task calls for it, and review and test it like new code.
+
 ## 1. Project Overview
 
 LOQMA is an Arabic-first food donation coordination platform initially targeting Syria. It connects restaurants and bakeries that have surplus food with charitable organizations that can reserve, collect, and distribute it to people in need.
@@ -20,6 +28,7 @@ Do not add individual donors, hotels, wedding halls, catering companies, payment
 ## 2. Approved Technology Stack
 
 - Frontend: Next.js App Router, React, TypeScript.
+- UI: Tailwind CSS v4 (installed), shadcn/ui, Lucide React and Motion (approved; install when first needed). See `DESIGN.md`.
 - Backend: Node.js, Express 5, TypeScript.
 - Database: Neon PostgreSQL.
 - ORM: Prisma.
@@ -58,6 +67,7 @@ Before editing:
 
 ## 5. Arabic-First UI and RTL
 
+- **Before any frontend UI work, read [`DESIGN.md`](DESIGN.md)**: the binding design specification (visual identity, tokens, typography, layouts, route registry, shared components, page content, motion, copy and frontend ownership). Follow it for everything visual. If it conflicts with this file, this file wins; record the conflict in `DESIGN.md` §14 and ask instead of choosing silently. Items listed in `DESIGN.md` §14 are open decisions: do not build them until they are decided.
 - Arabic is the default and primary UI language.
 - Set document language to `lang="ar"` and direction to `dir="rtl"`.
 - Ensure navigation, forms, dialogs, tables, cards, dashboards, and icons work correctly in RTL.
@@ -369,7 +379,7 @@ Never claim a check passed unless it was run and its output inspected. Clearly r
 
 For every task:
 
-1. Read `CLAUDE.md` and `README.md`.
+1. Read `CLAUDE.md` and `README.md` (and `DESIGN.md` for frontend UI work).
 2. Inspect the existing repository and relevant files.
 3. Restate the requested outcome and acceptance criteria briefly.
 4. For multi-file work, provide a short plan before implementation.
@@ -398,5 +408,77 @@ A feature is complete only when:
 - Relevant checks pass, or unrun checks are disclosed.
 - No secrets or unrelated files are included.
 - Documentation matches the actual implementation.
+
+## 20. Repository Conventions
+
+### Folder organization
+
+```text
+backend/src/
+  app.ts, server.ts      app construction (tests use createApp) / startup and shutdown
+  config/env.ts          every env var, validated with Zod
+  db/prisma.ts           the only PrismaClient: getPrisma(), runInTransaction(), isUniqueViolation()
+  routes/index.ts        mounts feature routers under /api (one line per feature)
+  features/<name>/       <name>.routes.ts, .controller.ts, .service.ts, .schemas.ts, .repository.ts, .test.ts
+  middleware/            requestLogger, validate, errorHandler, originCheck, rateLimit
+  lib/                   http envelope + HttpError, logger, shared Zod helpers (schemas.ts)
+  types/                 global declarations (Express Locals)
+frontend/src/
+  app/                   routes; page-only components in app/<route>/_components/
+  components/            shared UI components
+  features/<name>/       feature code shared by several routes
+  lib/api/               client.ts (the only fetch) + one function per endpoint
+  lib/hooks/             useAsync and other shared hooks
+  types/                 shared types
+  config/site.ts         app name, description, navigation
+  styles/                tokens.css (design tokens), global.css (Tailwind import + @theme mapping)
+prisma/schema.prisma     models (none yet); prisma.config.ts holds connection URLs (Prisma 7)
+```
+
+The backend is organized **by feature**, not by layer, so team members can work on separate features with few merge conflicts. Do not introduce top-level `controllers/` or `services/` folders. Do not add new layers, folders or dependencies without a concrete need, and explain any new dependency.
+
+### TypeScript
+
+- Strict mode with `noUncheckedIndexedAccess`; no `any` without a comment explaining why.
+- ESM with `.js` import suffixes in the backend (`nodenext`); `@/` alias in the frontend.
+- Derive types from Zod schemas (`z.output<typeof schema>`) and Prisma selects instead of duplicating them.
+- TypeScript is pinned to `~6.0` and ESLint to 9 (tooling compatibility). TS 6 defaults `types` to `[]`, so each tsconfig lists its types.
+
+### Backend
+
+- Routes only wire middleware and handlers; services hold business rules and throw `HttpError`; repositories are the only code that calls `getPrisma()`.
+- Validate params, query and body with `validate({ params, query, body })`. Use `z.strictObject` for create/update bodies.
+- Respond with `sendData(res, data, status)`; `res.status(204).end()` for no content. Error `code`s are English constants; `message`s are Arabic and user-safe.
+- Lists: `paginationShape` + `toSkipTake()`, response `{ items, page, pageSize, total }`.
+- Multi-step writes: `runInTransaction()`; quantity changes need a concurrency-safe lock or conditional update.
+- Log through `lib/logger.ts` with safe metadata only.
+- Tests: Supertest per endpoint in the feature folder; mock `db/prisma.js` in unit/API tests. Database integration tests need a dedicated test database.
+- Express 5 makes `req.query` a getter; `validate()` replaces it with `Object.defineProperty`.
+
+### Frontend
+
+- Server Components by default; `'use client'` only for state, effects, events or browser APIs.
+- Every API call uses `apiRequest(path, zodSchema)` from `lib/api/client.ts` (sends `credentials: 'include'`). Client-side async views use `useAsync` + `<AsyncContent>`; `load` must be stable.
+- Use `next/link` for navigation and `<button>` for actions. Style with Tailwind utilities mapped to the LOQMA tokens (`styles/tokens.css` → `@theme` in `styles/global.css`); no hardcoded colors or Tailwind default palette. shadcn/ui components go in `components/ui/` restyled to `DESIGN.md`; Motion only in Client Components.
+- RTL: use logical CSS properties (`margin-inline-start`, `inset-inline-end`, `text-align: start`), never `left`/`right`.
+- Semantic HTML, labelled controls, visible focus, keyboard access, no horizontal overflow at 360px.
+- `NEXT_PUBLIC_*` values are public and inlined at build time.
+- This is Next.js 16: read the guides bundled in `node_modules/next/dist/docs/` before writing Next.js code. `agentRules: false` and `experimental.agentUpgrade: false` in `frontend/next.config.ts` stop `next dev` from generating `frontend/AGENTS.md`; agent instructions live in the root `AGENTS.md`.
+- `AGENTS.md` (repository root) is a condensed version of this file for other AI agents. When these rules change, update it too.
+
+### Database
+
+- UUID ids, explicit string lengths, `createdAt`/`updatedAt`, snake_case tables and columns via `@@map`/`@map`.
+- Constraints, foreign keys and indexes based on actual queries; CHECK constraints are added by hand to the migration SQL.
+- Prisma is pinned to 7.10.1 (CLI and client must match). The generated client lives in `backend/src/generated/prisma` (git-ignored). Prisma errors with the pg adapter carry the reason in `error.code`.
+- `npm run db:migrate:dev` only on a development database; one person merges schema changes at a time.
+
+### Commands
+
+`npm run dev:backend`, `npm run dev:frontend`, `npm run check` (db:validate + typecheck + lint + format:check + test + build; must pass before work is reported as done), `npm run db:generate` after schema changes. See `README.md` for the full list.
+
+### Git
+
+Inspect `git status` first; never use destructive commands (`reset --hard`, `clean`, force push) or discard others' work. Do not stage, commit or push unless asked. One logical change per commit.
 
 **Final principle: build a reliable, focused MVP. Prefer clear requirements, safe data handling, simple architecture, and tested workflows over unnecessary complexity.**

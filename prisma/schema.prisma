@@ -1,5 +1,6 @@
-// Prisma schema. Connection URLs live in ../prisma.config.ts, not here (Prisma 7).
-// No models yet on purpose: add them once the hackathon idea is known (see docs/database.md).
+// LOQMA Prisma schema. Connection URLs live in ../prisma.config.ts, not here (Prisma 7).
+// Foundation stage: no models yet. Each business model is added by the feature that needs it,
+// together with its migration (see docs/database.md for conventions).
 
 generator client {
   provider            = "prisma-client"

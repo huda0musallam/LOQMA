@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useState, type FormEvent } from 'react';
-import { ApiError } from '@/shared/api/client';
+import { ApiError } from '@/lib/api/client';
 import { cancelReservation, confirmReceipt, getReservation } from '@/features/reservations/service';
 import type { Reservation } from '@/features/reservations/types';
-import { ErrorState, LoadingState, StatusBadge } from '@/shared/components';
-import { useAsync } from '@/shared/hooks/useAsync';
+import { ErrorState, LoadingState, StatusBadge } from '@/components';
+import { useAsync } from '@/lib/hooks/useAsync';
 import styles from '../../charity.module.css';
 
 export default function ReservationDetailPage(){

@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useState, type FormEvent } from 'react';
-import { useAsync } from '@/shared/hooks/useAsync';
-import { EmptyState, ErrorState, FoodCard, LoadingState } from '@/shared/components';
+import { useAsync } from '@/lib/hooks/useAsync';
+import { EmptyState, ErrorState, FoodCard, LoadingState } from '@/components';
 import { listDonations } from '@/features/food/service';
 import { governorates } from '@/features/locations';
 import styles from './food.module.css';

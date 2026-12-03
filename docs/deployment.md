@@ -42,7 +42,7 @@ The frontend needs no database or backend secrets.
 
 1. `https://<backend-domain>/api/health` returns `200 { "data": { "status": "ok", ... } }`.
 2. `https://<backend-domain>/api/health/ready` returns `200 { "data": { "status": "ready", "database": "up" } }`.
-3. Open the frontend: the "Backend connection" card must be green. If not, check the browser
+3. Open the frontend: the "الاتصال بالخادم" (backend connection) card must be green. If not, check the browser
    Network tab: a CORS error means `CORS_ORIGINS` doesn't exactly match the frontend origin (no
    trailing slash); a request to `localhost` means `NEXT_PUBLIC_API_BASE_URL` was not set at build time.
 4. Free tiers may sleep when idle (backend and Neon), so the first request can be slow.

@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { EmptyState, ErrorState, LoadingState } from '@/shared/components';
+import { EmptyState, ErrorState, LoadingState } from '@/components';
 import { useAuth } from './context';
 import type { Role } from './types';
 

@@ -1,4 +1,4 @@
-import { apiRequest } from '@/shared/api/client';
+import { apiRequest } from '@/lib/api/client';
 import { isMockMode } from '@/config/api-mode';
 import { mockUpdateProfile } from '@/features/mock/services';
 import { userSchema, type User } from '@/features/auth/types';

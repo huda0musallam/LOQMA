@@ -1,33 +1,55 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
-
 :root {
   color-scheme: light;
-  --brand-slate: #3d4b58;
-  --brand-olive: #8ea05d;
-  --brand-sun: #fed566;
-  --brand-cream: #f7efdb;
-  --brand-teal: #518e9b;
-  --color-bg: var(--brand-cream);
-  --color-surface: #fffcf5;
-  --color-text: var(--brand-slate);
-  --color-text-muted: #59636b;
-  --color-border: #d8d1bf;
-  --color-input: #858779;
-  --color-primary: var(--brand-slate);
-  --color-primary-hover: #2f3a44;
-  --color-on-primary: #fffcf5;
-  --color-success: #4b6034;
-  --color-danger: #a13d35;
-  --color-warning: #78540e;
-  --color-focus: #315f69;
-  --color-olive-dark: #4b6034;
-  --color-teal-dark: #315f69;
-  --status-success-bg: #e6eadc;
-  --status-info-bg: #e3eff0;
-  --status-danger-bg: #f5e4e1;
-  --status-warning-bg: #fff2c7;
-  --status-neutral-bg: #eceae5;
-  --font-sans: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;
+
+  /* The six approved brand colors are the only UI hues. */
+  --brand-ivory: #f8f8ed;
+  --brand-olive: #b8bb61;
+  --brand-ochre: #af712d;
+  --brand-gold: #eba92e;
+  --brand-charcoal: #31302c;
+  --brand-sand: #f3cca2;
+
+  --background: var(--brand-ivory);
+  --foreground: var(--brand-charcoal);
+  --card: var(--brand-ivory);
+  --card-foreground: var(--brand-charcoal);
+  --muted-foreground: var(--brand-charcoal);
+  --border: rgb(49 48 44 / 20%);
+  --input: var(--brand-charcoal);
+  --primary: var(--brand-charcoal);
+  --primary-foreground: var(--brand-ivory);
+  --secondary: var(--brand-olive);
+  --secondary-foreground: var(--brand-charcoal);
+  --ring: var(--brand-charcoal);
+  --destructive: var(--brand-charcoal);
+  --warning: var(--brand-sand);
+
+  /* Compatibility aliases for the existing FE2 CSS modules. */
+  --color-bg: var(--background);
+  --color-surface: var(--card);
+  --color-text: var(--foreground);
+  --color-text-muted: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--brand-charcoal);
+  --color-on-primary: var(--primary-foreground);
+  --color-success: var(--brand-charcoal);
+  --color-danger: var(--brand-charcoal);
+  --color-warning: var(--brand-charcoal);
+  --color-focus: var(--ring);
+  --color-olive-dark: var(--brand-charcoal);
+  --color-teal-dark: var(--brand-charcoal);
+  --status-success-bg: var(--brand-olive);
+  --status-info-bg: var(--brand-sand);
+  --status-danger-bg: var(--brand-sand);
+  --status-warning-bg: var(--brand-gold);
+  --status-neutral-bg: var(--brand-ivory);
+
+  --font-display: 'OmnesArabic', var(--font-ibm-plex-arabic), 'IBM Plex Sans Arabic', sans-serif;
+  --font-body: var(--font-ibm-plex-arabic), 'IBM Plex Sans Arabic', sans-serif;
+  --font-arabic: var(--font-body);
+  --font-sans: var(--font-body);
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
@@ -35,6 +57,7 @@
   --font-size-2xl: clamp(2rem, 1.4rem + 2vw, 3rem);
   --line-height-tight: 1.35;
   --line-height-body: 1.8;
+
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -49,4 +72,11 @@
   --content-max-width: 75rem;
   --page-gutter: clamp(1rem, 4vw, 2.5rem);
   --duration-fast: 150ms;
+  --header-height: 72px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --header-height: 64px;
+  }
 }

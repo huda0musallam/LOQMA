@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiRequest } from '@/shared/api/client';
+import { apiRequest } from '@/lib/api/client';
 import { isMockMode } from '@/config/api-mode';
 import { mockVolunteer } from '@/features/mock/services';
 const volunteerResponseSchema=z.object({id:z.string(),status:z.literal('PENDING')});

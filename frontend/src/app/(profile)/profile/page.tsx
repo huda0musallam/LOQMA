@@ -6,7 +6,7 @@ import { normalizeSyrianPhone, governorateSchema } from '@/features/auth/types';
 import { apiFieldErrors, apiMessage } from '@/features/auth/form-errors';
 import { updateProfile } from '@/features/profile/service';
 import { governorates } from '@/features/locations';
-import { StatusBadge } from '@/shared/components';
+import { StatusBadge } from '@/components';
 import styles from './profile.module.css';
 
 export default function ProfilePage(){

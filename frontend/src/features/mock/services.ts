@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/api/client';
+import { ApiError } from '@/lib/api/client';
 import type { RegisterInput, User } from '@/features/auth/types';
 import type { DonationQuery } from '@/features/food/service';
 import type { Donation, Page } from '@/features/food/types';

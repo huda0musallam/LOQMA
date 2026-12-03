@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useAuth } from '@/features/auth/context';
-import { ApiModeNotice } from '@/shared/components/ui';
+import { ApiModeNotice } from '@/components/ui';
 import styles from './layouts.module.css';
 
 export function AuthLayout({ children }: { children: ReactNode }) {

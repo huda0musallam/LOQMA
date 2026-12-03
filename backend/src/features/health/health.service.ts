@@ -36,7 +36,7 @@ export async function getReadinessStatus(): Promise<ReadinessStatus> {
       error: error instanceof Error ? error.name : String(error),
       code,
     });
-    throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'The database is not reachable.');
+    throw new HttpError(503, 'SERVICE_UNAVAILABLE', 'تعذر الاتصال بقاعدة البيانات.');
   }
   return { status: 'ready', database: 'up' };
 }

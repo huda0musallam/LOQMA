@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/api/client';
+import { ApiError } from '@/lib/api/client';
 
 export function apiFieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError)) return {};

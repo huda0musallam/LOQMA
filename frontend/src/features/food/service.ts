@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiRequest } from '@/shared/api/client';
+import { apiRequest } from '@/lib/api/client';
 import { isMockMode } from '@/config/api-mode';
 import { mockGetDonation, mockListDonations } from '@/features/mock/services';
 import { donationSchema, pageSchema, type Donation, type Page } from './types';

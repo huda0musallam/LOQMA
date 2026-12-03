@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
-import { ApiError } from '@/shared/api/client';
+import { ApiError } from '@/lib/api/client';
 import { cancelReservation, getReservations } from '@/features/reservations/service';
-import { useAsync } from '@/shared/hooks/useAsync';
-import { EmptyState, ErrorState, LoadingState, StatusBadge } from '@/shared/components';
+import { useAsync } from '@/lib/hooks/useAsync';
+import { EmptyState, ErrorState, LoadingState, StatusBadge } from '@/components';
 import styles from '../charity.module.css';
 
 const filters:[string,string][]=[['','الكل'],['RESERVED','محجوز'],['PICKED_UP','بانتظار تأكيد الاستلام'],['COMPLETED','مكتمل'],['CANCELLED','ملغى'],['EXPIRED','انتهت المهلة']];

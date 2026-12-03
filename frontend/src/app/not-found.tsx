@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import styles from './statusPage.module.css';
 
-export const metadata: Metadata = { title: 'Page not found' };
+export const metadata: Metadata = { title: 'الصفحة غير موجودة' };
 
 export default function NotFound() {
   return (
-    <div className={styles.page}>
-      <p className={styles.code}>404</p>
-      <h1>Page not found</h1>
-      <p>The page you are looking for does not exist or has been moved.</p>
-      <Link href="/">Back to the home page</Link>
+    <div className="grid max-w-2xl justify-items-start gap-4 py-12">
+      <p className="font-mono text-xl text-muted-foreground">404</p>
+      <h1 className="text-[32px] md:text-5xl">الصفحة غير موجودة</h1>
+      <p>الصفحة التي تبحث عنها غير موجودة أو تم نقلها.</p>
+      <Link href="/">العودة إلى الصفحة الرئيسية</Link>
     </div>
   );
 }

@@ -30,10 +30,13 @@ describe('apiRequest', () => {
     fetchMock.mockResolvedValue(jsonResponse({ data: { status: 'ok' } }));
 
     await expect(apiRequest('/api/health', schema)).resolves.toEqual({ status: 'ok' });
-    expect(fetchMock).toHaveBeenCalledWith('http://api.test/api/health', expect.objectContaining({ credentials: 'include' }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/api/health',
+      expect.objectContaining({ credentials: 'include' }),
+    );
   });
 
-  it('accepts the proposed logout 204 response without a JSON body', async () => {
+  it('accepts the API logout 204 response without a JSON body', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     await expect(apiRequest('/api/auth/logout', z.undefined(), { method: 'POST' })).resolves.toBeUndefined();
   });
