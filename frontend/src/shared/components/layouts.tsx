@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useAuth } from '@/features/auth/context';
+import { ApiModeNotice } from '@/shared/components/ui';
 import styles from './layouts.module.css';
 
 export function AuthLayout({ children }: { children: ReactNode }) {
-  return <div className={styles.auth}><a className={styles.skipLink} href="#auth-content">تجاوز إلى المحتوى</a><Link href="/" className={styles.brand}>لقمة</Link><main id="auth-content" className={styles.authPanel}>{children}</main></div>;
+  return <div className={styles.auth}><a className={styles.skipLink} href="#auth-content">تجاوز إلى المحتوى</a><Link href="/" className={styles.brand}>لقمة</Link><ApiModeNotice/><main id="auth-content" className={styles.authPanel}>{children}</main></div>;
 }
 
 export function DashboardHeader({ title, onMenu, menuRef, menuOpen }: { title: string; onMenu: () => void; menuRef:Ref<HTMLButtonElement>; menuOpen:boolean }) {
@@ -27,6 +28,6 @@ export function DashboardLayout({ role, children }: { role: 'CHARITY' | 'RESTAUR
   return <div className={styles.dashboard}>
     {open && <button className={styles.scrim} aria-label="إغلاق القائمة" onClick={() => setOpen(false)} />}
     <aside ref={sidebar} className={`${styles.sidebar} ${open ? styles.sidebarOpen : ''}`} aria-label="القائمة الرئيسية"><Link className={styles.brand} href="/">لقمة</Link><nav>{links.map(([href, label]) => <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(`${href}/`) ? 'page' : undefined} onClick={() => setOpen(false)}>{label}</Link>)}</nav></aside>
-    <section className={styles.mainColumn}><a className={styles.skipLink} href="#dashboard-content">تجاوز إلى المحتوى</a><DashboardHeader title={links.find(([href]) => href === pathname || pathname.startsWith(`${href}/`))?.[1] ?? 'لوحة التحكم'} onMenu={() => setOpen(value=>!value)} menuRef={menuButton} menuOpen={open} /><main id="dashboard-content" className={styles.content}>{children}</main></section>
+    <section className={styles.mainColumn}><a className={styles.skipLink} href="#dashboard-content">تجاوز إلى المحتوى</a><DashboardHeader title={links.find(([href]) => href === pathname || pathname.startsWith(`${href}/`))?.[1] ?? 'لوحة التحكم'} onMenu={() => setOpen(value=>!value)} menuRef={menuButton} menuOpen={open} /><ApiModeNotice/><main id="dashboard-content" className={styles.content}>{children}</main></section>
   </div>;
 }

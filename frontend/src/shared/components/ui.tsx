@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { governorateLabels } from '@/features/locations';
+import { isMockMode } from '@/config/api-mode';
 import styles from './ui.module.css';
 
 export function LoadingState({ label = 'جارٍ التحميل…' }: { label?: string }) {
@@ -15,6 +16,8 @@ export function EmptyState({ title, description, action }: { title: string; desc
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return <section className={styles.error} role="alert"><p>{message}</p>{onRetry && <button type="button" onClick={onRetry}>إعادة المحاولة</button>}</section>;
 }
+
+export function ApiModeNotice(){return isMockMode()?<p className={styles.mockNotice} role="status">تعمل الواجهة ببيانات تجريبية؛ لا تمثل هذه السجلات تبرعات أو حجوزات حقيقية.</p>:null;}
 
 const statusLabels: Record<string, string> = {
   AVAILABLE: 'متاح', RESERVED: 'تم الحجز', PICKED_UP: 'بانتظار تأكيد الاستلام',
