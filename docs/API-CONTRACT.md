@@ -1,9 +1,10 @@
 # API contract
 
 Implemented: the health checks, authentication (`/api/auth`), organization review
-(`/api/admin/organizations`), donations with their photo (`/api/donations`) and reservations
-(`/api/reservations`). The other business endpoints (reports, impact) are added here by the team
-member who builds each feature, **before** implementing it.
+(`/api/admin/organizations`), donations with their photo (`/api/donations`), reservations
+(`/api/reservations`) and today's public impact (`/api/impact/today`). The other business
+endpoints (reports, dashboards) are added here by the team member who builds each feature,
+**before** implementing it.
 
 Agree on each endpoint here **before** building its frontend and backend, so both sides can work
 in parallel. All responses use the envelope described in [architecture.md](architecture.md).
@@ -421,6 +422,35 @@ type Reservation = {
   reservations already handed over are kept.
 - The charity is responsible for checking the food at pickup according to its own procedures;
   LOQMA does not inspect it. Show this notice in the reservation and pickup screens.
+
+## Impact (`/api/impact`)
+
+| Method | Path                | Auth | Request | Success                     | Errors |
+| ------ | ------------------- | ---- | ------- | --------------------------- | ------ |
+| GET    | `/api/impact/today` | none | none    | `200 { data: ImpactToday }` | none   |
+
+```ts
+type ImpactToday = {
+  date: string; // the current day in Syria (UTC+3), e.g. "2026-12-03"
+  meals: number; // the same number as received.MEAL: the headline figure
+  // What charities confirmed today, per unit of the donation. Every unit is always present
+  // (0 when nothing). The units are different things: never add them together.
+  received: Record<QuantityUnit, number>;
+  completedReservations: number; // how many receipts were confirmed today
+};
+```
+
+- **Only confirmed receipts count:** the `receivedQuantity` of reservations that are `COMPLETED`
+  and whose receipt was confirmed today (`completedAt`). Quantities that are only reserved or
+  handed over, and cancelled or expired reservations, are not counted. If a charity received
+  18 of the 20 meals it reserved, 18 is counted.
+- **Units are never mixed:** each receipt is counted under its donation's `quantityUnit`.
+  `meals` is the `MEAL` total only; kilograms, pieces, bundles and boxes are reported next to it
+  in `received`, not converted.
+- **"Today"** is the calendar day in Syria, from 00:00 to 24:00 (UTC+3), whatever the time zone
+  of the server or of the visitor.
+- Public: no session is needed. The response carries `Cache-Control: public, max-age=60`, so the
+  number may be up to a minute old.
 
 ## Template for new endpoints
 

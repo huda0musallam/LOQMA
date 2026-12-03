@@ -19,8 +19,9 @@ models `Organization`, `User`, `Session`), organization review by admins
 with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry,
 photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`:
 immediate hold, cancellation, handover, receipt confirmation, expiry; model
-`PickupReservation`). **Not implemented:** reports, impact, audit, the remaining admin
-features, their database models and their pages.
+`PickupReservation`), and today's public impact (`/api/impact/today`: quantities confirmed as
+received, per unit). **Not implemented:** reports, the other impact statistics and dashboards,
+audit, the remaining admin features, their database models and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. The
   requirements in `CLAUDE.md` §7–12 describe approved decisions for when a feature is assigned.

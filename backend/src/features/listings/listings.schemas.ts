@@ -6,14 +6,8 @@ import {
   QuantityUnit,
 } from '../../generated/prisma/enums.js';
 import { optionalText, paginationShape, requiredText } from '../../lib/schemas.js';
+import { endOfSyrianDay } from '../../lib/syriaTime.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-/**
- * Syria has used UTC+3 all year since 2022 (no daylight saving time), so a fixed offset is
- * exact and does not depend on the server's time zone. If that changes, compute the day with
- * Intl and the `Asia/Damascus` zone instead.
- */
-const SYRIA_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 /** A donor's clock may run slightly ahead of the server's. */
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -80,17 +74,9 @@ export interface ScheduleIssue {
 }
 
 /**
- * The latest pickup deadline a donation may have at `now`: the midnight that ends the current
- * day in Syria. Surplus food is collected on the day it is offered.
- */
-export function endOfSyrianDay(now: Date): Date {
-  const syrianDay = Math.floor((now.getTime() + SYRIA_UTC_OFFSET_MS) / DAY_MS);
-  return new Date((syrianDay + 1) * DAY_MS - SYRIA_UTC_OFFSET_MS);
-}
-
-/**
  * The time rules of a donation. Used when publishing (by the schema below) and when editing
- * (by the service, on the stored values merged with the changes).
+ * (by the service, on the stored values merged with the changes). Surplus food is collected on
+ * the day it is offered, so the latest deadline is the midnight that ends the day in Syria.
  */
 export function scheduleIssues(schedule: Schedule, now: Date): ScheduleIssue[] {
   const issues: ScheduleIssue[] = [];

@@ -302,6 +302,27 @@ Implemented in `backend/src/features/reservations/` and mounted at `/api/reserva
   rollback. Real simultaneous reservations for the last quantity, the conditional updates, the
   expiry policy and the CHECK constraints were verified by hand on the development database.
 
+## Impact
+
+Implemented in `backend/src/features/impact/` and mounted at `/api/impact` (see
+[API-CONTRACT.md](API-CONTRACT.md)). So far one public endpoint, `GET /api/impact/today`.
+
+- **What counts:** the `receivedQuantity` of reservations that are `COMPLETED` and whose
+  `completedAt` is in the current day. Reserved, handed-over, cancelled and expired quantities
+  are not delivered food and are never counted (`CLAUDE.md` §9).
+- **Units are never added together:** the totals are grouped by the donation's `quantityUnit`
+  and every unit is returned with its own number. `meals` is the `MEAL` total alone; there is no
+  conversion between kilograms, pieces and meals.
+- **"Today"** is the Syrian calendar day, computed by `lib/syriaTime.ts` (fixed UTC+3), the same
+  helper that limits pickup deadlines to midnight.
+- **Query:** one raw SQL statement in `impact.repository.ts` (Prisma cannot group by a column of
+  a related table), with the two dates as its only parameters, served by the index
+  `pickup_reservations(status, completed_at)`.
+- **Public and cacheable:** no session, totals only, `Cache-Control: public, max-age=60`.
+- **Tests:** `impact.test.ts` against the in-memory store and `syriaTime.test.ts`; the SQL itself
+  was verified by hand on the development database.
+- **Not built yet:** totals over longer periods, and the per-organization dashboards.
+
 ## Splitting work across the team
 
 Agree the contract in [API-CONTRACT.md](API-CONTRACT.md) and the schema in `prisma/schema.prisma`

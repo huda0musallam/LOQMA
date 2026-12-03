@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authRouter } from '../features/auth/auth.routes.js';
 import { healthRouter } from '../features/health/health.routes.js';
+import { impactRouter } from '../features/impact/impact.routes.js';
 import { donationsRouter } from '../features/listings/listings.routes.js';
 import { adminOrganizationsRouter } from '../features/organizations/organizations.routes.js';
 import { reservationsRouter } from '../features/reservations/reservations.routes.js';
@@ -13,3 +14,4 @@ apiRouter.use('/auth', authRouter);
 apiRouter.use('/admin/organizations', adminOrganizationsRouter);
 apiRouter.use('/donations', donationsRouter);
 apiRouter.use('/reservations', reservationsRouter);
+apiRouter.use('/impact', impactRouter);

@@ -299,5 +299,7 @@ model PickupReservation {
 
   @@index([listingId, status])
   @@index([organizationId, createdAt])
+  // The public impact numbers: receipts confirmed in a period (features/impact).
+  @@index([status, completedAt])
   @@map("pickup_reservations")
 }

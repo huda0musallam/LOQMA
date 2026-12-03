@@ -4,7 +4,7 @@ Project-specific instructions for building and maintaining LOQMA. Read this file
 
 ## Current Stage: Project Foundation Only
 
-The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration in two steps (sign-up, then profile completion), sign-in, sign-out, sessions; models `Organization`, `User`, `Session`), organization review by admins (`/api/admin/organizations`, the create-admin script; model `AdminAction`), food listings with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry, photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`: immediate hold, cancellation, handover, receipt confirmation, expiry; model `PickupReservation`). **Not implemented:** reports, impact, audit and the remaining admin features, their database models, and their pages.
+The repository is a **technical foundation**. Implemented: the Express/Next.js/Prisma infrastructure, Arabic RTL layout, the API client, shared middleware, the `/api/health` endpoints, and backend authentication (`/api/auth`: registration in two steps (sign-up, then profile completion), sign-in, sign-out, sessions; models `Organization`, `User`, `Session`), organization review by admins (`/api/admin/organizations`, the create-admin script; model `AdminAction`), food listings with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry, photo upload; models `FoodListing`, `FoodImage`), and reservations (`/api/reservations`: immediate hold, cancellation, handover, receipt confirmation, expiry; model `PickupReservation`), and today's public impact (`/api/impact/today`: quantities confirmed as received, per unit). **Not implemented:** reports, the other impact statistics and dashboards, audit and the remaining admin features, their database models, and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. Sections 7–12 describe approved requirements and decisions for when those features are assigned; they are not a request to build them.
 - Do not add Prisma models or migrations outside an assigned feature.
@@ -419,7 +419,7 @@ backend/src/
   routes/index.ts        mounts feature routers under /api (one line per feature)
   features/<name>/       <name>.routes.ts, .controller.ts, .service.ts, .schemas.ts, .repository.ts, .test.ts
   middleware/            requestLogger, validate, errorHandler, originCheck, rateLimit
-  lib/                   http envelope + HttpError, logger, shared Zod helpers (schemas.ts)
+  lib/                   http envelope + HttpError, logger, shared Zod helpers (schemas.ts), Syrian day (syriaTime.ts)
   types/                 global declarations (Express Locals)
   testing/               test-only in-memory repositories shared by API tests (not built)
 frontend/src/

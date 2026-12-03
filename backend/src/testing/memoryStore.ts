@@ -691,3 +691,30 @@ export const reservationsRepositoryFake = {
     return counts;
   },
 };
+
+// ── Impact ─────────────────────────────────────────────────────────────────────────────────
+
+export const impactRepositoryFake = {
+  /**
+   * Like the real query: the receipts confirmed in [from, to), added up per unit of their
+   * donation. Only COMPLETED reservations have a received quantity.
+   */
+  receivedBetween: async (from: Date, to: Date) => {
+    const totals = new Map<
+      string,
+      { quantityUnit: string; quantity: number; reservations: number }
+    >();
+    for (const reservation of store.reservations) {
+      const { completedAt } = reservation;
+      if (reservation.status !== 'COMPLETED' || !completedAt) continue;
+      if (completedAt < from || completedAt >= to) continue;
+
+      const { quantityUnit } = stored(reservation.listingId);
+      const total = totals.get(quantityUnit) ?? { quantityUnit, quantity: 0, reservations: 0 };
+      total.quantity += reservation.receivedQuantity ?? 0;
+      total.reservations += 1;
+      totals.set(quantityUnit, total);
+    }
+    return [...totals.values()];
+  },
+};
