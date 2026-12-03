@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { NAV_ITEMS } from '@/config/site';
 import { useAuth } from '@/features/auth/context';
+import { dashboardRouteForRole } from '@/features/auth/dashboard-routes';
 import styles from './Header.module.css';
 
 function isActive(pathname: string, href: string): boolean {
@@ -31,11 +32,7 @@ export function NavLinks() {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [isOpen]);
 
-  const dashboardHref = user?.role === 'CHARITY'
-    ? '/charity/dashboard'
-    : user?.role === 'RESTAURANT' || user?.role === 'BAKERY' || user?.role === 'DONOR'
-      ? '/restaurant/dashboard'
-      : '/profile';
+  const dashboardHref = user ? dashboardRouteForRole(user.role) : '/login';
 
   return (
     <div className={isOpen ? `${styles.navigation} ${styles.navigationOpen}` : styles.navigation}>
