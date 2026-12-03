@@ -1,6 +1,10 @@
 import { getPrisma } from '../../db/prisma.js';
 import type { Prisma } from '../../generated/prisma/client.js';
-import type { Governorate, OrganizationType } from '../../generated/prisma/enums.js';
+import type {
+  Governorate,
+  OrganizationStatus,
+  OrganizationType,
+} from '../../generated/prisma/enums.js';
 
 // What the API may know about a user. The password hash is selected only for sign-in.
 const userSelect = {
@@ -56,17 +60,20 @@ export const authRepository = {
   findUserById: (id: string) => getPrisma().user.findUnique({ where: { id }, select: userSelect }),
 
   /**
-   * Conditional update: stores the profile only while the organization is still PENDING, so a
-   * profile is never changed under a review decision. Returns the number of rows changed.
+   * Conditional update: stores the profile, and the review status that goes with it, only
+   * while the organization still has the status `from` that the rules were checked against. A
+   * profile is therefore never changed under a review decision. Returns the number of rows
+   * changed.
    */
   saveProfile: async (
     organizationId: string,
-    profile: OrganizationProfile,
+    from: OrganizationStatus,
+    changes: OrganizationProfile & { status: OrganizationStatus },
     completedAt: Date,
   ): Promise<number> => {
     const { count } = await getPrisma().organization.updateMany({
-      where: { id: organizationId, status: 'PENDING' },
-      data: { ...profile, profileCompletedAt: completedAt },
+      where: { id: organizationId, status: from },
+      data: { ...changes, profileCompletedAt: completedAt },
     });
     return count;
   },

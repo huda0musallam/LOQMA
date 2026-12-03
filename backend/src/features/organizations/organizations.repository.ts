@@ -90,6 +90,14 @@ export const organizationsRepository = {
     return count;
   },
 
+  /** The newest of the given kinds of decisions about an organization, without the admin. */
+  findLastAction: (organizationId: string, types: AdminActionType[]) =>
+    getPrisma().adminAction.findFirst({
+      where: { organizationId, type: { in: types } },
+      orderBy: { createdAt: 'desc' },
+      select: { type: true, reason: true, createdAt: true },
+    }),
+
   recordAction: (
     tx: Tx,
     action: {

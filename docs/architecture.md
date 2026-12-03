@@ -64,7 +64,7 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
 - Codes in use: `VALIDATION_ERROR`, `BAD_REQUEST`, `PAYLOAD_TOO_LARGE`, `NOT_FOUND`,
   `CSRF_REJECTED`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`, and from
   authentication `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `FORBIDDEN`,
-  `PROFILE_INCOMPLETE`, `PROFILE_LOCKED`,
+  `PROFILE_INCOMPLETE`, `PROFILE_LOCKED`, `ESTABLISHMENT_TYPE_LOCKED`,
   from organization review `ORGANIZATION_NOT_FOUND`, `INVALID_ORGANIZATION_STATUS`, and from
   donations `DONATION_NOT_FOUND`, `INVALID_DONATION_STATUS`, `QUANTITY_BELOW_RESERVED`,
   `ORGANIZATION_NOT_APPROVED`, `IMAGE_NOT_FOUND`, `UNSUPPORTED_IMAGE_TYPE`, and from
@@ -176,10 +176,17 @@ Implemented in `backend/src/features/auth/` following `CLAUDE.md` §7: a server-
   organization's name, the email, the password and the account type (`DONOR` or `CHARITY`). The
   organization is created `PENDING` with no contact details and `profileCompletedAt` null; a
   donor has the type `DONOR` until it chooses `RESTAURANT` or `BAKERY`. `PUT /profile` stores
-  the details and sets `profileCompletedAt`. It is a conditional update
-  (`WHERE status = 'PENDING'`): the profile can be corrected until an admin decides, and never
-  after (`409 PROFILE_LOCKED`), so what was reviewed does not change. The review status is
-  never touched by the member.
+  the details and sets `profileCompletedAt`.
+- **Correcting the profile:** `PUT /profile` can be sent again, and the review status decides
+  what it does (`STATUS_AFTER_SAVING` in `auth.service.ts`). `PENDING`: the details are
+  replaced. `REJECTED`: they are replaced and the organization goes back to `PENDING`, the
+  only case in which a member changes a review status. `APPROVED`: the contact details are
+  replaced, but the establishment type was part of what the admin approved
+  (`409 ESTABLISHMENT_TYPE_LOCKED`). `SUSPENDED`: `409 PROFILE_LOCKED`. The organization name
+  is never editable. The write is a conditional update (`WHERE status = <the status the rules
+were checked against>`), so a decision that lands in between is never overwritten: the
+  request gets `409 PROFILE_LOCKED`. A change to an approved profile is not recorded anywhere:
+  there is no general audit log yet.
 - **What an incomplete account can do:** sign in, read `/me`, browse the public donations. It
   cannot publish, reserve or hand over (`requireApprovedOrganization`), and an admin cannot
   approve it. Two CHECK constraints keep this true whatever the code does: a completed profile
@@ -216,8 +223,16 @@ Implemented in `backend/src/features/organizations/` and mounted at `/api/admin/
 - **Tests:** `organizations.test.ts` covers access control, listing, details and every allowed and
   refused decision against an in-memory repository. The Prisma queries themselves have no
   automated test until a dedicated test database exists.
-- **Not built yet:** showing the decision reason to the organization itself, and letting an
-  organization edit its details after the review (before it, `PUT /api/auth/profile` does).
+- **The organization's own view:** `GET /api/organizations/my/review` (`organizationsRouter`,
+  for organization members) returns the status and the last review decision with its reason,
+  so a rejected or suspended account learns why. The admin who decided is left out. It reads
+  the newest `admin_actions` row of the three review types, so the removal of a donation is
+  never shown as a decision.
+- **Review again:** a rejected organization that sends its profile again returns to `PENDING`
+  (see "Correcting the profile" above) and to the review queue; the rejection stays in its
+  history.
+- **Not built yet:** showing an admin what changed in a profile that was sent again or edited
+  after approval (the history only keeps admin decisions), and changing an organization name.
 
 ## Donations (food listings)
 
