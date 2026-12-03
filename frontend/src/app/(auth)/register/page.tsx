@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { normalizeSyrianPhone, registerSchema, type RegisterInput } from '@/features/auth/types';
 import { apiFieldErrors, apiMessage } from '@/features/auth/form-errors';
 import { useAuth } from '@/features/auth/context';
+import { governorates } from '@/features/locations';
 import styles from '../auth.module.css';
 
 const initial: RegisterInput = { fullName:'', organizationName:'', email:'', password:'', phone:'', role:'CHARITY', governorate:'DAMASCUS', district:'', neighborhood:null, address:'', buildingDetails:null };
@@ -14,8 +15,6 @@ const fields: {key: keyof RegisterInput; label: string; type?: string; autoCompl
   {key:'email',label:'البريد الإلكتروني',type:'email',autoComplete:'email'}, {key:'password',label:'كلمة المرور',type:'password',autoComplete:'new-password'},
   {key:'phone',label:'رقم الهاتف',type:'tel',autoComplete:'tel'}, {key:'district',label:'المدينة أو المنطقة'}, {key:'neighborhood',label:'الحي'}, {key:'address',label:'الشارع أو أقرب نقطة علّام'}, {key:'buildingDetails',label:'تفاصيل البناء'},
 ];
-
-const governorates = [['DAMASCUS','دمشق'],['RIF_DIMASHQ','ريف دمشق'],['ALEPPO','حلب'],['HOMS','حمص'],['HAMA','حماة'],['LATAKIA','اللاذقية'],['TARTUS','طرطوس'],['IDLIB','إدلب'],['RAQQA','الرقة'],['DEIR_EZ_ZOR','دير الزور'],['HASAKAH','الحسكة'],['DARAA','درعا'],['SUWAYDA','السويداء'],['QUNEITRA','القنيطرة']];
 
 export default function RegisterPage() {
   const { register } = useAuth(); const router = useRouter(); const [form,setForm] = useState(initial); const [errors,setErrors] = useState<Record<string,string>>({}); const [formError,setFormError] = useState(''); const [busy,setBusy] = useState(false);
