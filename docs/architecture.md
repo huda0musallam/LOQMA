@@ -121,7 +121,10 @@ promises to `errorHandler` automatically. Map Prisma's unique-constraint error (
 - **Async state (client):** `useAsync(load)` returns `{ state, retry }`, rendered with
   `<AsyncContent>` for loading / error (with retry) / empty (`isEmpty`) / success. `load` must be
   stable: module-level, or `useCallback` with its inputs.
-- **Styling:** tokens from `styles/tokens.css` only; one `*.module.css` per component.
+- **Styling:** Tailwind CSS v4 utilities mapped to the LOQMA tokens (`styles/tokens.css` →
+  `@theme inline` in `styles/global.css`). Use logical utilities for RTL (`ms-`, `pe-`, `start-`,
+  `text-start`) and no hardcoded colors. Approved UI libraries: shadcn/ui, Lucide React, Motion
+  (see `DESIGN.md`).
 - **Accessibility:** skip link, landmarks, `aria-current` on the active link, visible
   `:focus-visible`, 44px touch targets, reduced-motion support. Keep these when adding UI.
 

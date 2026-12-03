@@ -21,7 +21,7 @@ impact statistics) are **planned** and are built separately by team members as a
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Backend  | Express 5 app/server split, Zod-validated env, `validate()` request validation, `{ data }` / `{ error }` envelope, central error handling, request IDs and safe logs, helmet, credentialed CORS allow-list, CSRF origin check, reusable rate limiter, `/api/health` and `/api/health/ready` |
 | Database | Prisma 7 configured for PostgreSQL/Neon (pooled `DATABASE_URL`, direct `DIRECT_URL` for migrations), one shared client, transaction helper. **No models or migrations yet.**                                                                                                                |
-| Frontend | Next.js App Router, Arabic `lang="ar"` / `dir="rtl"` layout, Arabic font stack, design tokens, header/footer, Arabic 404 and error pages, API client, async-state pattern, one foundation page showing the backend connection status                                                        |
+| Frontend | Next.js App Router, Arabic `lang="ar"` / `dir="rtl"` layout, IBM Plex Sans Arabic, Tailwind CSS v4 with the LOQMA design tokens, header/footer, Arabic 404 and error pages, API client, async-state pattern, one foundation page showing the backend connection status                      |
 | Tooling  | npm workspaces, TypeScript, ESLint, Prettier, Vitest (+ Supertest, Testing Library), single `npm run check`                                                                                                                                                                                 |
 
 ### Planned (not implemented)
@@ -124,17 +124,18 @@ Unknown information must not be invented. The donor is responsible for the accur
 
 The approved project stack (installed: Next.js 16.5, React 19, Express 5, Zod 4, Prisma 7.10.1, TypeScript 6.0, ESLint 9, Vitest 5):
 
-| Layer                    | Technology                            |
-| ------------------------ | ------------------------------------- |
-| Frontend                 | Next.js App Router, React, TypeScript |
-| Backend                  | Node.js, Express 5, TypeScript        |
-| Database                 | Neon PostgreSQL                       |
-| ORM                      | Prisma                                |
-| Validation               | Zod                                   |
-| Testing                  | Vitest                                |
-| Code quality             | ESLint, Prettier                      |
-| Planned frontend hosting | Vercel                                |
-| Planned API hosting      | Render                                |
+| Layer                    | Technology                                       |
+| ------------------------ | ------------------------------------------------ |
+| Frontend                 | Next.js App Router, React, TypeScript            |
+| UI                       | Tailwind CSS v4, shadcn/ui, Lucide React, Motion |
+| Backend                  | Node.js, Express 5, TypeScript                   |
+| Database                 | Neon PostgreSQL                                  |
+| ORM                      | Prisma                                           |
+| Validation               | Zod                                              |
+| Testing                  | Vitest                                           |
+| Code quality             | ESLint, Prettier                                 |
+| Planned frontend hosting | Vercel                                           |
+| Planned API hosting      | Render                                           |
 
 The actual repository structure and installed package versions are authoritative. Do not assume a script or command exists until it has been checked in the relevant `package.json`.
 
@@ -202,7 +203,7 @@ LOQMA/
 │       ├── lib/                     # api/ (the only API client), hooks/ (useAsync)
 │       ├── types/                   # shared TypeScript types (empty for now)
 │       ├── config/site.ts           # app name, description, navigation
-│       └── styles/                  # tokens.css (design tokens), global.css
+│       └── styles/                  # tokens.css (LOQMA tokens), global.css (Tailwind + @theme)
 ├── prisma/schema.prisma             # generator + datasource; no models yet
 ├── prisma.config.ts                 # Prisma 7 config: schema, migrations path, CLI connection URL
 ├── docs/                            # architecture, API contract, database, deployment

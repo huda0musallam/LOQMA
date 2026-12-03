@@ -2,7 +2,7 @@
 
 > Shared frontend design specification --- v1.1. هذا الملف مرجع ملزم لكلا مطوري الواجهة. جميع النصوص الظاهرة للمستخدم بالعربية الفصحى البسيطة، بينما أسماء الملفات والكود بالإنجليزية.
 >
-> v1.1 aligns the technical sections with the approved stack in `CLAUDE.md` (Next.js App Router, CSS Modules, no new dependencies without approval). Visual identity, tokens, typography, copy and page content are unchanged from v1.0. If this file and `CLAUDE.md` ever disagree, `CLAUDE.md` wins; record the conflict in section 14.
+> v1.1 aligns the technical sections with the approved stack in `CLAUDE.md`: Next.js App Router (not Vite/React Router), with Tailwind CSS, shadcn/ui, Lucide React and Motion as approved UI libraries. Visual identity, tokens, typography, copy and page content are unchanged from v1.0. If this file and `CLAUDE.md` ever disagree, `CLAUDE.md` wins; record the conflict in section 14.
 
 ## 1. Product & art direction
 
@@ -11,7 +11,7 @@
 ## 2. Technology and non-negotiable rules
 
 - Next.js App Router + React + TypeScript (the existing `frontend/` app). No Vite, no React Router.
-- Styling: CSS Modules with the shared tokens in `frontend/src/styles/tokens.css`. Tailwind CSS, shadcn/ui, Lucide React and Motion are **not installed**; adding any of them is a team decision that must be approved first (see section 14). Until then use CSS, inline SVG icons and CSS transitions.
+- UI libraries (approved): **Tailwind CSS v4** (installed and configured), **shadcn/ui**, **Lucide React** and **Motion**. Install shadcn/ui, Lucide React and Motion in `frontend/` when the first component that needs them is built (`npm install <pkg> -w frontend`). shadcn/ui components are added per component into `src/components/ui/` and must use the LOQMA tokens; restyle them to this document, do not keep shadcn's default look. Motion is imported only in Client Components.
 - Arabic only, RTL, Light Mode only. `<html lang="ar" dir="rtl">` is set in `src/app/layout.tsx`; set `color-scheme: light`.
 - Every page has its own route (a folder under `src/app/`); no single-page imitation using anchors for distinct pages.
 - Layouts own navigation (Next.js `layout.tsx` per route group); pages must never render Navbar, Footer, Sidebar or DashboardHeader. One session/auth provider at the root once authentication exists.
@@ -79,11 +79,11 @@ body {
 }
 ```
 
-Map these tokens into `frontend/src/styles/tokens.css` (the single source of design tokens; the foundation's neutral palette and its dark-mode block are placeholders to be replaced, since the product is light mode only). Components read tokens through `var(--…)` in their CSS Modules. Cream dominates public pages; use slate for actions and text, olive for natural imagery, yellow for emphasis and teal sparingly. Suggested visual balance: 60% cream/surface, 20% slate, 10% olive, 5% yellow, 5% teal (not a rigid quota). Do not use white text on olive, yellow or teal without verified contrast. Target WCAG AA: 4.5:1 normal text, 3:1 large text and meaningful control boundaries. Use slate text on yellow and cream; dark variants for green/teal text.
+These tokens live in `frontend/src/styles/tokens.css` (the single source of design tokens) and are mapped to Tailwind in `frontend/src/styles/global.css` (`@theme inline`): use utilities such as `bg-background`, `text-foreground`, `bg-card`, `border-border`, `bg-primary text-primary-foreground`, `text-muted-foreground`, `text-destructive`, `bg-brand-sun`, `text-olive-dark`, `text-teal-dark`, `rounded-control` (8px), `rounded-card` (12px), `max-w-content` (1200px) and `max-w-dashboard` (1440px). Never hardcode hex values or Tailwind's default palette (`bg-blue-500`) in components. Cream dominates public pages; use slate for actions and text, olive for natural imagery, yellow for emphasis and teal sparingly. Suggested visual balance: 60% cream/surface, 20% slate, 10% olive, 5% yellow, 5% teal (not a rigid quota). Do not use white text on olive, yellow or teal without verified contrast. Target WCAG AA: 4.5:1 normal text, 3:1 large text and meaningful control boundaries. Use slate text on yellow and cream; dark variants for green/teal text.
 
 ## 4. Typography
 
-IBM Plex Sans Arabic throughout; load weights 400, 500, 600, 700 once in the root layout with `next/font` (self-hosted at build time: `next/font/local` with font files in the repo, or `next/font/google`, which needs network access during the build). No letter spacing on Arabic text. Use natural Arabic line heights and avoid forced justification.
+IBM Plex Sans Arabic throughout; weights 400, 500, 600, 700 are loaded once in `src/app/layout.tsx` with `next/font/google` (self-hosted by Next.js; the build needs network access to download it once) and exposed as `font-sans`. No letter spacing on Arabic text. Use natural Arabic line heights and avoid forced justification.
 
 | Style         | Desktop | Mobile | Weight | Line height |
 | ------------- | ------- | ------ | ------ | ----------- |
@@ -165,9 +165,9 @@ Bakeries use the same donor routes as restaurants (`/restaurant/...`). `/volunte
 - RestaurantCard: logo/name, confirmed donated meals, area; no fake rankings. Count only quantities whose receipt the charity confirmed.
 - Input/Select/Textarea: visible label above, required marker, helper/error text below, 44px minimum height. Do not rely on placeholder. Validate on client and server; show the server's Arabic field messages.
 - StatusBadge: text plus optional icon, never color alone. Available «متاح» olive-dark on pale green; Reserved «محجوز» teal-dark on pale teal; Collected «تم الاستلام» olive-dark on pale green; Cancelled «ملغى» danger on pale red; Expired «انتهت المهلة» muted on neutral. Pending verification «قيد التحقق» warning on pale yellow. Map actual backend enums in one file.
-- Dialog: centered desktop, accessible mobile sizing; focus trap, Escape, restore focus (native `<dialog>` is acceptable). Confirm cancellation and handover; do not confirm destructive actions silently.
+- Dialog: centered desktop, accessible mobile sizing; focus trap, Escape, restore focus (shadcn/ui Dialog). Confirm cancellation and handover; do not confirm destructive actions silently.
 - LoadingState: skeleton matching layout, reduced-motion friendly. EmptyState: concise explanation and relevant CTA. ErrorState: Arabic error and retry (build on the existing `AsyncContent`). Toast: feedback after confirmed server response; never sole source of critical errors.
-- Accordion: FAQ with keyboard controls and aria-expanded (native `<details>`/`<summary>` is acceptable). Icon system: one consistent set, 20--24px, consistent stroke (library choice pending, section 14).
+- Accordion: FAQ with keyboard controls and aria-expanded (shadcn/ui Accordion). Icon system: Lucide, 20--24px, consistent stroke.
 
 ## 8. Public pages
 
@@ -222,8 +222,8 @@ Same font and palette, calmer surface-heavy design. Right sidebar \~248px deskto
 
 ## 11. Motion, imagery and copy
 
-- Other pages: subtle opacity/translate 8--12px entrance, 150--250ms interaction, 250--400ms page content entrance. Avoid animating entire layouts or sticky header; no scroll hijacking, parallax or continuous decoration. Use CSS transitions/animations (no animation library is installed).
-- Honor `prefers-reduced-motion` (already handled globally in `styles/global.css`); no flashing. Keep keyboard focus visible during transitions.
+- Other pages: subtle opacity/translate 8--12px entrance, 150--250ms interaction, 250--400ms page content entrance. Avoid animating entire layouts or sticky header; no scroll hijacking, parallax or continuous decoration. Use Tailwind transitions for simple interactions and Motion for orchestrated sequences (impact page).
+- Honor `prefers-reduced-motion` for CSS (handled globally in `styles/global.css`, plus Tailwind's `motion-reduce:` variant) and Motion (`useReducedMotion`); no flashing. Keep keyboard focus visible during transitions.
 - Real food photos for listings; consistent crop, accurate depiction, optimized WebP where possible (accepted uploads: JPEG, PNG, WebP up to 2 MB). Hero and impact use bespoke editorial illustrations. Decorative images alt=""; meaningful images Arabic alt text. Lazy-load below-fold images; reserve image dimensions to avoid layout shift.
 - Voice: simple humane Modern Standard Arabic. Examples: «أضف تبرعاً»، «احجز التبرع»، «تأكيد الاستلام»، «لم يتم العثور على تبرعات متاحة»، «تعذر تحميل البيانات. حاول مجدداً». Avoid English UI labels, exaggerated promises and stigmatizing terms.
 
@@ -236,7 +236,7 @@ app/                         # routes and layouts (FE1 owns the root layout and 
   (public)/                  # layout FE1; home, about, impact FE1; food, join, volunteer FE2
   (auth)/                    # layout and login/register FE2
   (dashboard)/               # layout FE2; restaurant/ FE1; charity/, profile/ FE2
-components/ui/               # agreed shared primitives (Button, Input, Dialog…)
+components/ui/               # shadcn/ui primitives restyled to LOQMA tokens (Button, Input, Dialog…)
 components/shared/           # FoodCard, StatusBadge, states (FE2)
 components/public/           # Navbar, Footer (FE1)
 components/dashboard/        # Sidebar, DashboardHeader (FE2)
@@ -273,8 +273,7 @@ Logo artwork, final slogan, actual illustration assets, backend endpoints/enums,
 
 Points that need a team decision before they are built (v1.0 of this file and `CLAUDE.md` differ or are silent):
 
-1. **UI libraries.** v1.0 listed Tailwind CSS, shadcn/ui, Lucide React and Motion. None is installed; the approved setup uses CSS Modules. Approve (and install with a stated reason) or keep CSS Modules, inline SVG icons and CSS transitions.
-2. **Admin pages.** `CLAUDE.md` requires admin functions (organization review, monitoring listings and reservations, reports and moderation). v1.0 said "no admin dashboard in current MVP". Decide the admin UI routes, layout and owner.
-3. **Volunteer page.** `/volunteer` and the volunteer choice on `/join` are not in the approved MVP actors (restaurant, bakery, charity, admin) and have no backend. Confirm scope or remove.
-4. **Public food browsing.** v1.0 makes `/food` and `/food/[id]` public; `CLAUDE.md` says approved charities browse listings. Decide what guests may see (e.g. summary without pickup details) and document it in the API contract.
-5. **Quantity units.** v1.0 uses "quantity + unit" and kilograms; `CLAUDE.md` models meal quantity and the number of people served. Agree units with the backend before building forms and impact figures.
+1. **Admin pages.** `CLAUDE.md` requires admin functions (organization review, monitoring listings and reservations, reports and moderation). v1.0 said "no admin dashboard in current MVP". Decide the admin UI routes, layout and owner.
+2. **Volunteer page.** `/volunteer` and the volunteer choice on `/join` are not in the approved MVP actors (restaurant, bakery, charity, admin) and have no backend. Confirm scope or remove.
+3. **Public food browsing.** v1.0 makes `/food` and `/food/[id]` public; `CLAUDE.md` says approved charities browse listings. Decide what guests may see (e.g. summary without pickup details) and document it in the API contract.
+4. **Quantity units.** v1.0 uses "quantity + unit" and kilograms; `CLAUDE.md` models meal quantity and the number of people served. Agree units with the backend before building forms and impact figures.

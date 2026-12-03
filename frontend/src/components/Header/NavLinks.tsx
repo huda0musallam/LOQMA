@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { NAV_ITEMS } from '@/config/site';
-import styles from './Header.module.css';
 
 function isActive(pathname: string, href: string): boolean {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
@@ -14,7 +13,7 @@ export function NavLinks() {
   const pathname = usePathname();
 
   return (
-    <ul className={styles.navList}>
+    <ul className="flex flex-wrap gap-1">
       {NAV_ITEMS.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -22,7 +21,7 @@ export function NavLinks() {
             <Link
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              className={active ? `${styles.navLink} ${styles.active}` : styles.navLink}
+              className="inline-flex min-h-11 items-center rounded-control px-3 py-2 text-muted-foreground no-underline transition-colors hover:bg-card hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:decoration-brand-sun aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
             >
               {item.label}
             </Link>

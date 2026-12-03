@@ -28,6 +28,7 @@ Do not add individual donors, hotels, wedding halls, catering companies, payment
 ## 2. Approved Technology Stack
 
 - Frontend: Next.js App Router, React, TypeScript.
+- UI: Tailwind CSS v4 (installed), shadcn/ui, Lucide React and Motion (approved; install when first needed). See `DESIGN.md`.
 - Backend: Node.js, Express 5, TypeScript.
 - Database: Neon PostgreSQL.
 - ORM: Prisma.
@@ -430,7 +431,7 @@ frontend/src/
   lib/hooks/             useAsync and other shared hooks
   types/                 shared types
   config/site.ts         app name, description, navigation
-  styles/                tokens.css (design tokens), global.css
+  styles/                tokens.css (design tokens), global.css (Tailwind import + @theme mapping)
 prisma/schema.prisma     models (none yet); prisma.config.ts holds connection URLs (Prisma 7)
 ```
 
@@ -458,7 +459,7 @@ The backend is organized **by feature**, not by layer, so team members can work 
 
 - Server Components by default; `'use client'` only for state, effects, events or browser APIs.
 - Every API call uses `apiRequest(path, zodSchema)` from `lib/api/client.ts` (sends `credentials: 'include'`). Client-side async views use `useAsync` + `<AsyncContent>`; `load` must be stable.
-- Use `next/link` for navigation and `<button>` for actions. Style with tokens from `styles/tokens.css` and CSS Modules only.
+- Use `next/link` for navigation and `<button>` for actions. Style with Tailwind utilities mapped to the LOQMA tokens (`styles/tokens.css` → `@theme` in `styles/global.css`); no hardcoded colors or Tailwind default palette. shadcn/ui components go in `components/ui/` restyled to `DESIGN.md`; Motion only in Client Components.
 - RTL: use logical CSS properties (`margin-inline-start`, `inset-inline-end`, `text-align: start`), never `left`/`right`.
 - Semantic HTML, labelled controls, visible focus, keyboard access, no horizontal overflow at 360px.
 - `NEXT_PUBLIC_*` values are public and inlined at build time.
