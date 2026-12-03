@@ -209,8 +209,26 @@ model FoodListing {
   updatedAt         DateTime      @updatedAt @map("updated_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  image        FoodImage?
 
   @@index([status, pickupDeadline])
   @@index([organizationId, createdAt])
   @@map("food_listings")
+}
+
+/// The photo of a food listing (at most one). The bytes are kept out of food_listings so that
+/// listing queries never load them. JPEG, PNG or WebP, at most 2 MB (CHECKs in the migration).
+model FoodImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  listingId String   @unique @map("listing_id") @db.Uuid
+  /// Detected from the file content, never taken from the client.
+  mimeType  String   @map("mime_type") @db.VarChar(20)
+  byteSize  Int      @map("byte_size")
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  listing FoodListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@map("food_images")
 }

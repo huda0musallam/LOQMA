@@ -66,7 +66,7 @@ Dependencies point one way. `lib/`, `middleware/` and `db/` never import from `f
   authentication `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `FORBIDDEN`,
   from organization review `ORGANIZATION_NOT_FOUND`, `INVALID_ORGANIZATION_STATUS`, and from
   donations `DONATION_NOT_FOUND`, `INVALID_DONATION_STATUS`, `QUANTITY_BELOW_RESERVED`,
-  `ORGANIZATION_NOT_APPROVED`.
+  `ORGANIZATION_NOT_APPROVED`, `IMAGE_NOT_FOUND`, `UNSUPPORTED_IMAGE_TYPE`.
 - Built-in Zod messages use the Arabic locale (`z.config(z.locales.ar())` in `app.ts`); give
   important fields explicit Arabic messages. Reusable helpers live in `lib/schemas.ts`
   (`idParamSchema`, `paginationShape`, `toSkipTake`, `requiredText`, `optionalText`).
@@ -199,7 +199,7 @@ Implemented in `backend/src/features/organizations/` and mounted at `/api/admin/
 
 Implemented in `backend/src/features/listings/` and mounted at `/api/donations` (see
 [API-CONTRACT.md](API-CONTRACT.md)). The code and the database say "listing" (`FoodListing`,
-`food_listings`); the API and the UI say "donation". Food photos and reservations are not built yet.
+`food_listings`); the API and the UI say "donation". Reservations are not built yet.
 
 - **Who can do what:** browsing is public. Publishing and editing need a `RESTAURANT` or `BAKERY`
   member of an `APPROVED` organization; cancelling only needs the owner, so a suspended
@@ -225,8 +225,22 @@ Implemented in `backend/src/features/listings/` and mounted at `/api/donations` 
   future. On edit they are checked on the stored values merged with the changes.
 - **Unknown stays unknown:** `allergens`, `preparedAt` and `storageConditions` are null when the
   donor did not state them. Nothing fills them in.
+- **Photo** (`CLAUDE.md` §8): one optional photo per listing, sent as the raw body of
+  `PUT /api/donations/:id/image`. The access checks run before the body is read; the body is
+  limited to 2 MB while it is read. `lib/imageType.ts` decides the type from the content of the
+  file (signature and first chunk); the name and the declared `Content-Type` are ignored, and only
+  JPEG, PNG and WebP are accepted. The file is identified, not decoded or re-encoded.
+- **Photo storage:** the bytes are in `food_images`, behind the `ImageStore` interface
+  (`listingImages.repository.ts`), so a move to object storage replaces one implementation.
+  Nothing is written to disk. Listing queries select only `image.updatedAt`, which gives
+  `imageUrl` its `?v=` version; bytes are loaded by `GET /api/donations/:id/image` alone.
+- **Photo serving:** the stored type, `Content-Disposition: inline`, `nosniff` (helmet),
+  `Cache-Control: private, max-age=3600` and `Cross-Origin-Resource-Policy: cross-origin`. The
+  last one overrides helmet, because the frontend is another origin and shows the photo in an
+  `<img>`. A photo is visible to whoever may see its listing.
 - **Tests:** `listings.test.ts` covers access control, search filters, publishing, editing,
-  cancelling and expiry against an in-memory repository. The Prisma queries, the row lock and
+  cancelling, expiry and the photo against an in-memory repository; `imageType.test.ts` covers
+  type detection. The Prisma queries, the row lock and
   the CHECK constraints were verified by hand on the development database; they have no
   automated test until a dedicated test database exists.
 

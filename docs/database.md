@@ -56,8 +56,9 @@ disposable development database. Never run `migrate dev` or `migrate reset` agai
 ## Adding models
 
 The schema holds the authentication models (`Organization`, `User`, `Session`), `AdminAction`
-(the audit record of organization review decisions) and `FoodListing` (surplus food published by
-a restaurant or bakery; "donation" in the API). Each further feature adds the models it needs,
+(the audit record of organization review decisions) `FoodListing` (surplus food published by
+a restaurant or bakery; "donation" in the API) and `FoodImage` (its photo: the bytes are in their
+own table so listing queries never load them). Each further feature adds the models it needs,
 following the same conventions:
 
 ```prisma

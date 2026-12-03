@@ -1,5 +1,6 @@
-import { Router } from 'express';
+import express, { Router, type RequestHandler } from 'express';
 import { sendData } from '../../lib/http.js';
+import { MAX_IMAGE_BYTES } from '../../lib/imageType.js';
 import { idParamSchema } from '../../lib/schemas.js';
 import { noStore } from '../../middleware/noStore.js';
 import { validate } from '../../middleware/validate.js';
@@ -30,6 +31,18 @@ export const donationsRouter = Router();
 donationsRouter.use(noStore);
 
 const donor = requireRole('RESTAURANT', 'BAKERY');
+
+// The photo is sent as the raw request body. Every content type is read as bytes (JSON was
+// already parsed by the app and is refused by the service); the type is decided from the
+// bytes themselves, never from the client's Content-Type.
+const readRawBody = express.raw({ type: () => true, limit: MAX_IMAGE_BYTES });
+
+const imageBody: RequestHandler = (req, res, next) => {
+  readRawBody(req, res, (error?: unknown) => {
+    const tooLarge = typeof error === 'object' && error !== null && 'status' in error;
+    next(tooLarge && error.status === 413 ? listingsService.imageTooLarge() : error);
+  });
+};
 
 donationsRouter.get('/', validate({ query: searchDonationsQuerySchema }), async (req, res) => {
   sendData(res, await listingsService.search(req.query));
@@ -81,5 +94,56 @@ donationsRouter.patch(
   validate({ params: idParamSchema }),
   async (req, res) => {
     sendData(res, await listingsService.cancel(currentUser(res), req.params.id));
+  },
+);
+
+// ── Photo ────────────────────────────────────────────────────────────────────────────────
+
+// The access checks run before the body is read, so only an approved donor can make the
+// server buffer an upload.
+donationsRouter.put(
+  '/:id/image',
+  authenticate,
+  donor,
+  requireApprovedOrganization,
+  validate({ params: idParamSchema }),
+  imageBody,
+  async (req, res) => {
+    sendData(res, await listingsService.setImage(currentUser(res), req.params.id, req.body));
+  },
+);
+
+donationsRouter.get(
+  '/:id/image',
+  optionalAuthenticate,
+  validate({ params: idParamSchema }),
+  async (req, res) => {
+    const image = await listingsService.getImage(optionalUser(res), req.params.id);
+    res
+      .status(200)
+      .set({
+        'Content-Type': image.mimeType,
+        'Content-Length': String(image.data.byteLength),
+        'Content-Disposition': 'inline',
+        // The URL carries a version, so the browser may keep its copy. Not a shared cache:
+        // some photos are visible to their owner only.
+        'Cache-Control': 'private, max-age=3600',
+        // helmet defaults to same-origin, which would stop the frontend (another origin) from
+        // showing the photo in an <img>.
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+      })
+      .end(image.data);
+  },
+);
+
+// No approval check, like cancelling: removing a photo must always stay possible.
+donationsRouter.delete(
+  '/:id/image',
+  authenticate,
+  donor,
+  validate({ params: idParamSchema }),
+  async (req, res) => {
+    await listingsService.removeImage(currentUser(res), req.params.id);
+    res.status(204).end();
   },
 );

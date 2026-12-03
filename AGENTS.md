@@ -15,9 +15,9 @@ the Arabic RTL layout, the API client, shared middleware, `/api/health`, and bac
 authentication (`/api/auth`: registration with an organization, sign-in, sign-out, sessions;
 models `Organization`, `User`, `Session`), organization review by admins
 (`/api/admin/organizations`, the create-admin script; model `AdminAction`), and food listings
-without photos (`/api/donations`: public browsing, publishing, editing, cancelling, expiry; model
-`FoodListing`). **Not implemented:** food photos, reservations, reports, impact, audit, the
-remaining admin features, their database models and their pages.
+with their photo (`/api/donations`: public browsing, publishing, editing, cancelling, expiry,
+photo upload; models `FoodListing`, `FoodImage`). **Not implemented:** reservations, reports,
+impact, audit, the remaining admin features, their database models and their pages.
 
 - Do not implement a business feature unless the current task explicitly assigns it. The
   requirements in `CLAUDE.md` §7–12 describe approved decisions for when a feature is assigned.

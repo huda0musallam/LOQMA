@@ -26,6 +26,8 @@ const summarySelect = {
   pickupDeadline: true,
   createdAt: true,
   organization: { select: donorSelect },
+  // Only whether a photo exists and when it changed. The bytes are never loaded with a listing.
+  image: { select: { updatedAt: true } },
 } satisfies Prisma.FoodListingSelect;
 
 const detailSelect = {

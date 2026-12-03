@@ -1,8 +1,10 @@
 import { runInTransaction, type Tx } from '../../db/prisma.js';
 import type { ListingStatus } from '../../generated/prisma/enums.js';
 import { HttpError, validationError } from '../../lib/http.js';
+import { detectImageType, MAX_IMAGE_BYTES } from '../../lib/imageType.js';
 import { toSkipTake } from '../../lib/schemas.js';
 import type { AuthUser } from '../auth/auth.service.js';
+import { imageStore } from './listingImages.repository.js';
 import {
   type ListingChanges,
   type ListingSummaryRecord,
@@ -37,14 +39,38 @@ function invalidStatus(): HttpError {
   );
 }
 
+function imageNotFound(): HttpError {
+  return new HttpError(404, 'IMAGE_NOT_FOUND', 'لا توجد صورة لهذا التبرع.');
+}
+
+function unsupportedImage(): HttpError {
+  return new HttpError(
+    415,
+    'UNSUPPORTED_IMAGE_TYPE',
+    'الملف ليس صورة صالحة. الصيغ المقبولة: JPEG أو PNG أو WebP.',
+  );
+}
+
+/** Also used by the upload route, which enforces the same limit while reading the body. */
+export function imageTooLarge(): HttpError {
+  return new HttpError(413, 'PAYLOAD_TOO_LARGE', 'حجم الصورة يجب ألا يتجاوز 2 ميغابايت.');
+}
+
+/**
+ * Path of a listing's photo, relative to the API origin. The version changes with the photo,
+ * so browsers can cache the image and still show a replacement at once.
+ */
+function imageUrlOf(listingId: string, image: { updatedAt: Date } | null): string | null {
+  return image ? `/api/donations/${listingId}/image?v=${image.updatedAt.getTime()}` : null;
+}
+
 /** The API shape of a listing. The donor's phone and address are never part of it. */
 function present<T extends ListingSummaryRecord>(record: T) {
-  const { organization, ...listing } = record;
+  const { organization, image, ...listing } = record;
   return {
     ...listing,
     reservedQuantity: listing.totalQuantity - listing.availableQuantity,
-    // Food photos are a separate feature; until it exists there is never an image.
-    imageUrl: null,
+    imageUrl: imageUrlOf(listing.id, image),
     restaurant: {
       id: organization.id,
       name: organization.name,
@@ -89,6 +115,10 @@ export async function listMine(user: AuthUser, query: MyDonationsQuery) {
  */
 export async function getDetail(viewer: AuthUser | null, id: string) {
   await listingsRepository.expireOverdue(new Date());
+  return present(await findVisible(viewer, id));
+}
+
+async function findVisible(viewer: AuthUser | null, id: string) {
   const record = await listingsRepository.findDetail(id);
   if (!record) throw notFound();
 
@@ -99,7 +129,7 @@ export async function getDetail(viewer: AuthUser | null, id: string) {
     viewer?.organization?.id === organization.id;
   if (!visible) throw notFound();
 
-  return present(record);
+  return record;
 }
 
 export async function create(user: AuthUser, input: CreateDonationInput) {
@@ -174,4 +204,40 @@ export async function cancel(user: AuthUser, id: string) {
   });
 
   return getDetail(user, id);
+}
+
+/**
+ * Stores the photo of an open donation, replacing the previous one. `body` is the raw request
+ * body: only a JPEG, PNG or WebP file, recognized by its content, is accepted.
+ */
+export async function setImage(user: AuthUser, id: string, body: unknown) {
+  if (!Buffer.isBuffer(body)) throw unsupportedImage();
+  if (body.length > MAX_IMAGE_BYTES) throw imageTooLarge();
+  const mimeType = detectImageType(body);
+  if (!mimeType) throw unsupportedImage();
+
+  await listingsRepository.expireOverdue(new Date());
+  await runInTransaction(async (tx) => {
+    const listing = await lockOwned(tx, user, id);
+    if (!OPEN_STATUSES.includes(listing.status)) throw invalidStatus();
+    await imageStore.save(tx, id, { mimeType, data: body });
+  });
+
+  return getDetail(user, id);
+}
+
+/** The photo itself. It is visible to whoever may see the donation. */
+export async function getImage(viewer: AuthUser | null, id: string) {
+  await findVisible(viewer, id);
+  const image = await imageStore.load(id);
+  if (!image) throw imageNotFound();
+  return image;
+}
+
+/** The owner removes the photo. Allowed in every status: a wrong photo must be removable. */
+export async function removeImage(user: AuthUser, id: string): Promise<void> {
+  await runInTransaction(async (tx) => {
+    await lockOwned(tx, user, id);
+    if (!(await imageStore.remove(tx, id))) throw imageNotFound();
+  });
 }

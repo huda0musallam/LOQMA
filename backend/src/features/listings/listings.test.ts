@@ -32,6 +32,13 @@ interface StoredListing {
   updatedAt: Date;
 }
 
+interface StoredImage {
+  listingId: string;
+  mimeType: string;
+  data: Uint8Array;
+  updatedAt: Date;
+}
+
 interface SearchFilters {
   status: string;
   search?: string;
@@ -49,6 +56,7 @@ interface SearchFilters {
 const store = vi.hoisted(() => ({
   organizations: [] as StoredOrganization[],
   listings: [] as StoredListing[],
+  images: [] as StoredImage[],
   /** Session token → who is signed in. */
   sessions: {
     'donor-token': { role: 'RESTAURANT', organizationId: 'a1111111-1111-4111-8111-111111111111' },
@@ -63,6 +71,12 @@ function organizationOf(listing: StoredListing): StoredOrganization {
   const organization = store.organizations.find(({ id }) => id === listing.organizationId);
   if (!organization) throw new Error('Test listing without an organization.');
   return organization;
+}
+
+/** Like the real queries: whether a listing has a photo and when it changed, never its bytes. */
+function imageOf(listingId: string): { updatedAt: Date } | null {
+  const image = store.images.find((candidate) => candidate.listingId === listingId);
+  return image ? { updatedAt: image.updatedAt } : null;
 }
 
 /** Like the real list query: the summary columns and the public part of the organization. */
@@ -85,7 +99,11 @@ function toSummaryRow(listing: StoredListing) {
     createdAt: listing.createdAt,
   };
   const { id, name, type, governorate, district } = organizationOf(listing);
-  return { ...summary, organization: { id, name, type, governorate, district } };
+  return {
+    ...summary,
+    image: imageOf(listing.id),
+    organization: { id, name, type, governorate, district },
+  };
 }
 
 vi.mock('./listings.repository.js', () => ({
@@ -148,6 +166,7 @@ vi.mock('./listings.repository.js', () => ({
       void organizationId;
       return {
         ...columns,
+        image: imageOf(id),
         organization: {
           id: organization.id,
           name: organization.name,
@@ -198,14 +217,39 @@ vi.mock('./listings.repository.js', () => ({
   },
 }));
 
+// Stands in for the PostgreSQL image store: one photo per listing, replaced on save.
+vi.mock('./listingImages.repository.js', () => ({
+  imageStore: {
+    save: async (_tx: unknown, listingId: string, image: { mimeType: string; data: Buffer }) => {
+      store.images = store.images.filter((candidate) => candidate.listingId !== listingId);
+      store.images.push({
+        listingId,
+        mimeType: image.mimeType,
+        data: new Uint8Array(image.data),
+        updatedAt: new Date(),
+      });
+    },
+    load: async (listingId: string) => {
+      const image = store.images.find((candidate) => candidate.listingId === listingId);
+      return image ? { mimeType: image.mimeType, data: image.data } : null;
+    },
+    remove: async (_tx: unknown, listingId: string) => {
+      const before = store.images.length;
+      store.images = store.images.filter((candidate) => candidate.listingId !== listingId);
+      return store.images.length < before;
+    },
+  },
+}));
+
 vi.mock('../../db/prisma.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../db/prisma.js')>()),
   runInTransaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
-    const before = structuredClone(store.listings);
+    const before = structuredClone({ listings: store.listings, images: store.images });
     try {
       return await fn({});
     } catch (error) {
-      store.listings = before;
+      store.listings = before.listings;
+      store.images = before.images;
       throw error;
     }
   },
@@ -362,6 +406,7 @@ beforeEach(() => {
     },
   ];
   store.listings = [];
+  store.images = [];
 });
 
 describe('GET /api/donations', () => {
@@ -1128,6 +1173,350 @@ describe('PATCH /api/donations/:id/cancel', () => {
 
   it('returns 404 for a donation that does not exist', async () => {
     const response = await cancel(UNKNOWN_ID);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('DONATION_NOT_FOUND');
+  });
+});
+
+// ── Photo ─────────────────────────────────────────────────────────────────────────────────
+
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+/** Smallest byte sequences the API recognizes as each format, padded to `size` bytes. */
+function fakeImage(format: 'jpeg' | 'png' | 'webp', size = 64): Buffer {
+  const headers = {
+    jpeg: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
+    png: Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]),
+      Buffer.from('IHDR', 'latin1'),
+    ]),
+    webp: Buffer.concat([
+      Buffer.from('RIFF', 'latin1'),
+      Buffer.from([0x38, 0x00, 0x00, 0x00]),
+      Buffer.from('WEBPVP8 ', 'latin1'),
+    ]),
+  };
+  const header = headers[format];
+  return Buffer.concat([header, Buffer.alloc(size - header.length, 7)]);
+}
+
+function upload(id: string, file: Buffer | string, contentType = 'image/jpeg', cookie = DONOR) {
+  return request(app)
+    .put(`/api/donations/${id}/image`)
+    .set('Origin', ORIGIN)
+    .set('Cookie', cookie)
+    .set('Content-Type', contentType)
+    .send(file);
+}
+
+function removeImage(id: string, cookie = DONOR) {
+  return request(app)
+    .delete(`/api/donations/${id}/image`)
+    .set('Origin', ORIGIN)
+    .set('Cookie', cookie);
+}
+
+describe('PUT /api/donations/:id/image', () => {
+  it('returns 401 without a session', async () => {
+    const listing = seedListing();
+
+    const response = await request(app)
+      .put(`/api/donations/${listing.id}/image`)
+      .set('Origin', ORIGIN)
+      .set('Content-Type', 'image/jpeg')
+      .send(fakeImage('jpeg'));
+
+    expect(response.status).toBe(401);
+    expect(store.images).toHaveLength(0);
+  });
+
+  it('stores the photo and returns the donation with its image path', async () => {
+    const listing = seedListing();
+    const file = fakeImage('jpeg', 500);
+
+    const response = await upload(listing.id, file);
+    const list = await request(app).get('/api/donations');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.id).toBe(listing.id);
+    expect(response.body.data.imageUrl).toMatch(
+      new RegExp(`^/api/donations/${listing.id}/image\\?v=\\d+$`),
+    );
+    expect(list.body.data.items[0].imageUrl).toBe(response.body.data.imageUrl);
+    expect(store.images).toHaveLength(1);
+    expect(Buffer.from(store.images[0]?.data ?? []).equals(file)).toBe(true);
+  });
+
+  it.each([
+    ['jpeg', 'image/jpeg'],
+    ['png', 'image/png'],
+    ['webp', 'image/webp'],
+  ] as const)('accepts a %s file', async (format, mimeType) => {
+    const listing = seedListing();
+
+    const response = await upload(listing.id, fakeImage(format), mimeType);
+
+    expect(response.status).toBe(200);
+    expect(store.images[0]?.mimeType).toBe(mimeType);
+  });
+
+  it('stores the type found in the file, not the one the client declared', async () => {
+    const listing = seedListing();
+
+    const response = await upload(listing.id, fakeImage('png'), 'image/jpeg');
+
+    expect(response.status).toBe(200);
+    expect(store.images[0]?.mimeType).toBe('image/png');
+  });
+
+  it('replaces the previous photo', async () => {
+    const listing = seedListing();
+    await upload(listing.id, fakeImage('jpeg'));
+    const replacement = fakeImage('webp', 200);
+
+    const response = await upload(listing.id, replacement, 'image/webp');
+
+    expect(response.status).toBe(200);
+    expect(store.images).toHaveLength(1);
+    expect(store.images[0]?.mimeType).toBe('image/webp');
+    expect(Buffer.from(store.images[0]?.data ?? []).equals(replacement)).toBe(true);
+  });
+
+  it.each([
+    ['a text file named as an image', Buffer.from('this is not an image at all'), 'image/png'],
+    ['a GIF', Buffer.concat([Buffer.from('GIF89a', 'latin1'), Buffer.alloc(40, 1)]), 'image/gif'],
+    [
+      'an SVG',
+      Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'),
+      'image/svg+xml',
+    ],
+    ['a truncated file', Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg'],
+    ['an empty body', Buffer.alloc(0), 'image/jpeg'],
+  ])('rejects %s', async (_case, file, contentType) => {
+    const listing = seedListing();
+
+    const response = await upload(listing.id, file, contentType);
+
+    expect(response.status).toBe(415);
+    expect(response.body.error).toMatchObject({
+      code: 'UNSUPPORTED_IMAGE_TYPE',
+      message: 'الملف ليس صورة صالحة. الصيغ المقبولة: JPEG أو PNG أو WebP.',
+    });
+    expect(store.images).toHaveLength(0);
+  });
+
+  it('rejects a JSON body', async () => {
+    const listing = seedListing();
+
+    const response = await request(app)
+      .put(`/api/donations/${listing.id}/image`)
+      .set('Origin', ORIGIN)
+      .set('Cookie', DONOR)
+      .send({ image: 'data:image/png;base64,AAAA' });
+
+    expect(response.status).toBe(415);
+    expect(store.images).toHaveLength(0);
+  });
+
+  it('accepts a photo of exactly 2 MB', async () => {
+    const listing = seedListing();
+
+    const response = await upload(listing.id, fakeImage('jpeg', MAX_IMAGE_BYTES));
+
+    expect(response.status).toBe(200);
+    expect(store.images[0]?.data.byteLength).toBe(MAX_IMAGE_BYTES);
+  });
+
+  it('rejects a photo larger than 2 MB', async () => {
+    const listing = seedListing();
+
+    const response = await upload(listing.id, fakeImage('jpeg', MAX_IMAGE_BYTES + 1));
+
+    expect(response.status).toBe(413);
+    expect(response.body.error).toMatchObject({
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'حجم الصورة يجب ألا يتجاوز 2 ميغابايت.',
+    });
+    expect(store.images).toHaveLength(0);
+  });
+
+  it.each([
+    ['another donor', BAKER],
+    ['a charity', CHARITY],
+    ['an admin', ADMIN],
+  ])('does not let %s upload it', async (_who, cookie) => {
+    const listing = seedListing();
+
+    const response = await upload(listing.id, fakeImage('jpeg'), 'image/jpeg', cookie);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(store.images).toHaveLength(0);
+  });
+
+  it('refuses the owner while its organization is suspended', async () => {
+    const listing = seedListing();
+    setOrganizationStatus(DONOR_ORG, 'SUSPENDED');
+
+    const response = await upload(listing.id, fakeImage('jpeg'));
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('ORGANIZATION_NOT_APPROVED');
+    expect(store.images).toHaveLength(0);
+  });
+
+  it.each(['COMPLETED', 'EXPIRED', 'CANCELLED'])(
+    'refuses a photo for a donation that is %s',
+    async (status) => {
+      const listing = seedListing({ status });
+
+      const response = await upload(listing.id, fakeImage('jpeg'));
+
+      expect(response.status).toBe(409);
+      expect(response.body.error.code).toBe('INVALID_DONATION_STATUS');
+      expect(store.images).toHaveLength(0);
+    },
+  );
+
+  it('returns 404 for a donation that does not exist', async () => {
+    const response = await upload(UNKNOWN_ID, fakeImage('jpeg'));
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('DONATION_NOT_FOUND');
+  });
+
+  it('rejects an id that is not a UUID', async () => {
+    const response = await upload('not-a-uuid', fakeImage('jpeg'));
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details[0].path).toBe('params.id');
+  });
+});
+
+describe('GET /api/donations/:id/image', () => {
+  it('serves the photo to anyone, with its real type and safe headers', async () => {
+    const listing = seedListing();
+    const file = fakeImage('png', 300);
+    await upload(listing.id, file, 'image/png');
+
+    const response = await request(app).get(`/api/donations/${listing.id}/image?v=123`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers['content-type']).toBe('image/png');
+    expect(response.headers['content-length']).toBe('300');
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['content-disposition']).toBe('inline');
+    // The frontend is another origin: without this header the browser blocks <img src>.
+    expect(response.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(response.headers['cache-control']).toBe('private, max-age=3600');
+    expect(Buffer.isBuffer(response.body) && response.body.equals(file)).toBe(true);
+  });
+
+  it('returns 404 when the donation has no photo', async () => {
+    const listing = seedListing();
+
+    const response = await request(app).get(`/api/donations/${listing.id}/image`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toMatchObject({
+      code: 'IMAGE_NOT_FOUND',
+      message: 'لا توجد صورة لهذا التبرع.',
+    });
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('returns 404 for a donation that does not exist', async () => {
+    const response = await request(app).get(`/api/donations/${UNKNOWN_ID}/image`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('DONATION_NOT_FOUND');
+  });
+
+  it('hides the photo of a suspended organization from everyone but its owner and admins', async () => {
+    const listing = seedListing();
+    await upload(listing.id, fakeImage('jpeg'));
+    setOrganizationStatus(DONOR_ORG, 'SUSPENDED');
+    const path = `/api/donations/${listing.id}/image`;
+
+    const anonymous = await request(app).get(path);
+    const charity = await request(app).get(path).set('Cookie', CHARITY);
+    const owner = await request(app).get(path).set('Cookie', DONOR);
+    const admin = await request(app).get(path).set('Cookie', ADMIN);
+
+    expect(anonymous.status).toBe(404);
+    expect(anonymous.body.error.code).toBe('DONATION_NOT_FOUND');
+    expect(charity.status).toBe(404);
+    expect(owner.status).toBe(200);
+    expect(admin.status).toBe(200);
+  });
+});
+
+describe('DELETE /api/donations/:id/image', () => {
+  it('returns 401 without a session', async () => {
+    const listing = seedListing();
+    await upload(listing.id, fakeImage('jpeg'));
+
+    const response = await request(app)
+      .delete(`/api/donations/${listing.id}/image`)
+      .set('Origin', ORIGIN);
+
+    expect(response.status).toBe(401);
+    expect(store.images).toHaveLength(1);
+  });
+
+  it('removes the photo', async () => {
+    const listing = seedListing();
+    await upload(listing.id, fakeImage('jpeg'));
+
+    const response = await removeImage(listing.id);
+    const detail = await request(app).get(`/api/donations/${listing.id}`);
+    const image = await request(app).get(`/api/donations/${listing.id}/image`);
+
+    expect(response.status).toBe(204);
+    expect(response.text).toBe('');
+    expect(detail.body.data.imageUrl).toBeNull();
+    expect(image.status).toBe(404);
+  });
+
+  it('lets the owner remove it after the donation closed or the organization was suspended', async () => {
+    const listing = seedListing();
+    await upload(listing.id, fakeImage('jpeg'));
+    stored(listing.id).status = 'CANCELLED';
+    setOrganizationStatus(DONOR_ORG, 'SUSPENDED');
+
+    const response = await removeImage(listing.id);
+
+    expect(response.status).toBe(204);
+    expect(store.images).toHaveLength(0);
+  });
+
+  it.each([
+    ['another donor', BAKER],
+    ['a charity', CHARITY],
+    ['an admin', ADMIN],
+  ])('does not let %s remove it', async (_who, cookie) => {
+    const listing = seedListing();
+    await upload(listing.id, fakeImage('jpeg'));
+
+    const response = await removeImage(listing.id, cookie);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(store.images).toHaveLength(1);
+  });
+
+  it('returns 404 when there is no photo to remove', async () => {
+    const listing = seedListing();
+
+    const response = await removeImage(listing.id);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('IMAGE_NOT_FOUND');
+  });
+
+  it('returns 404 for a donation that does not exist', async () => {
+    const response = await removeImage(UNKNOWN_ID);
 
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('DONATION_NOT_FOUND');

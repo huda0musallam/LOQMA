@@ -1,9 +1,9 @@
 # API contract
 
 Implemented: the health checks, authentication (`/api/auth`), organization review
-(`/api/admin/organizations`) and donations (`/api/donations`, without photos yet). The other
-business endpoints (food photos, reservations, reports, impact) are added here by the team member
-who builds each feature, **before** implementing it.
+(`/api/admin/organizations`) and donations with their photo (`/api/donations`). The other
+business endpoints (reservations, reports, impact) are added here by the team member who builds
+each feature, **before** implementing it.
 
 Agree on each endpoint here **before** building its frontend and backend, so both sides can work
 in parallel. All responses use the envelope described in [architecture.md](architecture.md).
@@ -204,7 +204,7 @@ type Donation = {
   servings: number; // people the whole donation can serve, as estimated by the donor
   pickupStartAt: string | null; // ISO 8601; null means "from now"
   pickupDeadline: string;
-  imageUrl: string | null; // always null until image upload is built
+  imageUrl: string | null; // path of the photo, see "Donation photo"; null when there is none
   restaurant: {
     id: string;
     name: string;
@@ -263,6 +263,29 @@ type UpdateDonation = Partial<CreateDonation>;
 - The information about the food is the donor's statement. LOQMA does not inspect or certify it;
   show `allergens: null` as "not stated", never as "no allergens".
 - Dates are sent and returned in UTC ISO 8601 (`2026-12-03T16:00:00.000Z`).
+
+### Donation photo
+
+| Method | Path                       | Auth                    | Request                | Success                        | Errors                                                                                                                                                                                          |
+| ------ | -------------------------- | ----------------------- | ---------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PUT    | `/api/donations/:id/image` | approved owner          | the image file as body | `200 { data: DonationDetail }` | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `403 ORGANIZATION_NOT_APPROVED`, `404 DONATION_NOT_FOUND`, `409 INVALID_DONATION_STATUS`, `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_IMAGE_TYPE` |
+| GET    | `/api/donations/:id/image` | none (session optional) | none                   | `200` with the image bytes     | `400 VALIDATION_ERROR`, `404 DONATION_NOT_FOUND`, `404 IMAGE_NOT_FOUND`                                                                                                                         |
+| DELETE | `/api/donations/:id/image` | owner                   | none                   | `204`                          | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 DONATION_NOT_FOUND`, `404 IMAGE_NOT_FOUND`                                                                                                 |
+
+- **Upload:** send the file itself as the request body (not JSON, not a form), with its
+  `Content-Type` (`image/jpeg`, `image/png` or `image/webp`):
+  `fetch(url, { method: 'PUT', body: file, headers: { 'Content-Type': file.type }, credentials: 'include' })`.
+- A donation has one photo. Uploading again replaces it. Only while the donation is `AVAILABLE`
+  or `RESERVED`.
+- Accepted: JPEG, PNG and WebP, at most 2 MB (2,097,152 bytes). The API checks the content of the
+  file, not its name or declared type: anything else gives `415 UNSUPPORTED_IMAGE_TYPE`, a larger
+  file `413 PAYLOAD_TOO_LARGE`.
+- **`imageUrl`** is a path such as `/api/donations/<id>/image?v=1764756000000`. Prefix it with the
+  API base URL and use it in `<img src>`. The `v` value changes when the photo changes, so the
+  browser may cache the image. Lists never contain image bytes.
+- **Viewing** follows the donation: public when the donation is public, otherwise only its owner
+  and admins (everyone else gets `404 DONATION_NOT_FOUND`).
+- The photo is optional. Show a neutral placeholder when `imageUrl` is null.
 
 ## Template for new endpoints
 
