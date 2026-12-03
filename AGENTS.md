@@ -1,37 +1,122 @@
-# تعليمات Codex لمشروع LOQMA
+# AGENTS.md — LOQMA
 
-## قبل البدء
+Instructions for AI coding agents working in this repository. [`CLAUDE.md`](CLAUDE.md) is the
+authoritative, detailed version of these rules; if the two ever differ, follow `CLAUDE.md` and
+update this file. Read [`README.md`](README.md) for the project overview and setup.
 
-- اقرأ `CLAUDE.md` كاملًا قبل تنفيذ أي مهمة، والتزم بتعليماته؛ فهو المرجع الأساسي لقواعد المشروع وقراراته. اقرأ `README.md` لفهم المشروع وإعداداته.
-- اقرأ `DESIGN.md` إن كان موجودًا، واتبع متطلباته لتصميم الواجهة وتقسيم الملفات والمسؤوليات. إذا لم يكن موجودًا، فلا تفترض محتواه؛ راجع التوثيق المتاح، مثل `docs/architecture.md`، والبنية الفعلية.
-- افحص حالة Git والملفات ذات الصلة وملفات `AGENTS.md` الأقرب إلى مكان التغيير قبل التحرير.
+## Current stage: project foundation only
 
-## التقنية والبنية
+LOQMA is an Arabic-first platform that coordinates surplus-food donations from restaurants and
+bakeries to charities, initially in Syria. It coordinates listings, reservations, pickup and
+receipt records; it never inspects or certifies food safety.
 
-- اعمل داخل المشروع الحالي فقط، والتزم بالتقنيات والإصدارات والإعدادات الموجودة فعليًا. الواجهة الحالية مبنية بـ Next.js App Router وReact وTypeScript؛ والخلفية المنفصلة تستخدم Express. لا تستبدل التقنية أو تنشئ تطبيقًا أو بنية موازية.
-- حافظ على حدود المسؤوليات وتقسيم الملفات المعتمدين في مستند التصميم إن وُجد، وإلا فاتبع التوثيق والبنية القائمة. من ذلك أن منطق API وقواعد العمل والوصول إلى قاعدة البيانات تخص الخلفية، وأن استدعاءات الواجهة تمر عبر عميل API المركزي الموجود.
-- احترم ملكية الملفات والأجزاء بين المطورين. لا تعدّل عمل مطور آخر أو ملفات مشتركة يملكها دون التنسيق معه والاتفاق على التغيير.
-- اعمل على فرع مخصص، ولا تعدّل فرع `main` مباشرة. لا تنفّذ `git commit` أو `git push` إلا بطلب صريح.
-- حافظ على الملفات الموجودة. لا تحذف ملفًا أو تستبدله إلا بعد التحقق من الضرورة والنطاق، وبما يتوافق مع طلب المستخدم.
+The repository is a **technical foundation**. Implemented: Express/Next.js/Prisma infrastructure,
+the Arabic RTL layout, the API client, shared middleware and `/api/health`. **Not implemented:**
+authentication, organizations, food listings, reservations, reports, impact, audit, admin, their
+database models and their pages.
 
-## الواجهة وواجهات API
+- Do not implement a business feature unless the current task explicitly assigns it. The
+  requirements in `CLAUDE.md` §7–12 describe approved decisions for when a feature is assigned.
+- Do not add Prisma models or migrations outside an assigned feature.
+- `archive/business-draft/` is an untracked, unfinished, untested draft. Never import from it or
+  apply its migration; reuse a file only when the assigned task calls for it.
 
-- اجعل واجهات المستخدم بالعربية واتجاهها RTL، وفق `CLAUDE.md` و`DESIGN.md` إن وُجد، مع الحفاظ على سهولة الوصول والتصميم المتجاوب.
-- لا تخترع نقاط API أو عقودًا أو وظائف غير موجودة في الخلفية، ولا تعرض بيانات مختلقة على أنها حقيقية. افحص مسارات الخلفية والعقود المتاحة قبل ربط الواجهة بها.
+## Approved stack
 
-## التحقق والتسليم
+Next.js App Router + React + TypeScript with Tailwind CSS v4, shadcn/ui, Lucide React and Motion
+(frontend), Node.js + Express 5 + TypeScript (backend),
+Neon PostgreSQL + Prisma, Zod, Vitest, ESLint, Prettier. Planned hosting: Vercel, Render, Neon.
+Do not switch to Vite, replace Express with Next.js Route Handlers, add another ORM, create paid
+resources or deploy without approval.
 
-- بعد التعديل، راجع diff وحالة Git للتأكد من اقتصار التغييرات على المطلوب وعدم تضمّنها أسرارًا أو ملفات غير مقصودة.
-- شغّل فحوصات المشروع المناسبة للتغيير، مثل build أو typecheck، باستخدام scripts المعرفة فعليًا في ملفات `package.json`. اذكر نتائج الفحوصات بدقة، ولا تدّعِ نجاح فحص لم يُنفّذ.
+## Architecture
 
-## Project Technology Stack
+- `frontend/` (Next.js) owns pages, layouts, rendering and interaction. It never imports Prisma
+  and talks to Express only through `frontend/src/lib/api/client.ts`.
+- `backend/` (Express) owns endpoints, validation, authentication, authorization, business rules
+  and all database access.
+- npm workspaces in one repository; `prisma/` and `docs/` at the root. Env files stay separate.
+- The backend is organized **by feature** (`backend/src/features/<name>/`), not by layer. Do not
+  add top-level `controllers/` or `services/` folders.
 
-- Frontend framework: Next.js App Router.
-- UI library: React.
-- Language: TypeScript.
-- Styling: CSS Modules and shared CSS tokens in `frontend/src/styles/`.
-- Backend: separate Express API; use the centralized frontend API client.
+```text
+backend/src/   app.ts, server.ts, config/env.ts, db/prisma.ts, routes/index.ts,
+               features/<name>/<name>.{routes,controller,service,schemas,repository,test}.ts,
+               middleware/, lib/, types/
+frontend/src/  app/ (routes; page-only components in _components/), components/, features/<name>/,
+               lib/api/, lib/hooks/, types/, config/site.ts, styles/
+```
 
-Use Next.js App Router conventions. Do not introduce Vite or React Router, rebuild the application from scratch, or create a parallel app. Keep Server Components by default and add `"use client"` only where browser APIs or interactivity require it. Check existing dependencies and local framework documentation before adding libraries.
+## Commands (repository root)
 
-Respect FE1, FE2, and Backend ownership. Do not change another team's feature logic or backend/database files unless necessary and coordinated. Preserve security, performance, accessibility, and existing routes. Do not push or merge without an explicit request.
+| Command                                   | Use                                                            |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `npm run dev:backend` / `dev:frontend`    | Run the API (port 4000) / the frontend (port 3000)             |
+| `npm run check`                           | db:validate + typecheck + lint + format:check + test + build   |
+| `npm run db:generate`                     | Regenerate the Prisma client after schema changes              |
+| `npm run db:migrate:dev -- --name <name>` | Create and apply a migration — development database only       |
+| `npm install <pkg> -w backend\|frontend`  | Add a dependency (explain why; avoid unnecessary dependencies) |
+
+`npm run check` must pass before work is reported as done. Never claim a command, test, build or
+migration succeeded without running it and reading its output.
+
+## Backend rules
+
+- Routes wire middleware and handlers; services hold business rules and throw
+  `HttpError(status, CODE, message)`; repositories are the only code that calls `getPrisma()`.
+- Validate params, query and body with `validate({ ... })`; `z.strictObject` for create/update
+  bodies; PATCH updates only explicitly allowed fields.
+- Respond with `sendData()`. Error `code`s are English constants; `message`s are Arabic and
+  user-safe. Never expose stack traces, SQL errors or secrets.
+- Lists use `paginationShape` + `toSkipTake()` and return `{ items, page, pageSize, total }`.
+- Multi-step writes use `runInTransaction()`; quantity changes must be concurrency-safe.
+- New env vars go in `config/env.ts` (Zod) and `backend/.env.example`, with no defaults for
+  secrets, database URLs or origins.
+- Log via `lib/logger.ts` with safe metadata only.
+- Supertest tests per endpoint in the feature folder; mock `db/prisma.js`. Database integration
+  tests need a dedicated test database, never Neon production.
+
+## Frontend rules
+
+- **Before any UI work, read [`DESIGN.md`](DESIGN.md)**, the binding design specification (tokens, typography, layouts, routes, components, copy, ownership). `CLAUDE.md` wins on conflicts; do not build the open decisions in `DESIGN.md` §14 until they are decided.
+- Server Components by default; `'use client'` only for state, effects, events or browser APIs.
+- Every API call uses `apiRequest(path, zodSchema)`; client-side async views use `useAsync` +
+  `<AsyncContent>` (`load` must be stable).
+- Arabic is the only UI language: `lang="ar"`, `dir="rtl"`, Arabic loading/empty/error/success
+  and validation messages, no language switcher. Code identifiers, API paths and enum values stay
+  in English.
+- RTL-safe styling: Tailwind utilities mapped to the tokens in `styles/tokens.css` (no hardcoded
+  colors), logical utilities/properties (`ms-`/`me-`, `ps-`/`pe-`, `start-`/`end-`, `text-start`;
+  in CSS `margin-inline-start`, `inset-inline-end`), never `left`/`right` (`ml-`, `left-`).
+- Semantic HTML, labelled controls, visible focus, keyboard access, no horizontal overflow at
+  360px. `next/link` for navigation, `<button>` for actions.
+- `NEXT_PUBLIC_*` values are public and inlined at build time; never put secrets there.
+- This is Next.js 16: APIs may differ from your training data. Read the relevant guide in
+  `node_modules/next/dist/docs/` before writing Next.js code, and heed deprecation notices. Do not
+  upgrade Next.js or other pinned packages without approval.
+
+## Database
+
+- Prisma 7.10.1 (CLI and client must match); connection URLs live in `prisma.config.ts`, which
+  reads `backend/.env`. Runtime uses the pooled `DATABASE_URL`; migrations use `DIRECT_URL` on Neon.
+- UUID ids, explicit string lengths, `createdAt`/`updatedAt`, snake_case names via `@map`/`@@map`,
+  constraints and indexes based on actual queries.
+- Confirm the target before any migration. Never run reset, drop, truncate or other destructive
+  commands against a shared or production database.
+
+## Security
+
+- Enforce authentication, roles and resource ownership on the server.
+- Approved auth design: server-managed sessions in an `HttpOnly` cookie, only a hash of the token
+  stored; CORS allow-list with credentials (already configured) and the `originCheck` CSRF
+  middleware (already mounted). Rate-limit sensitive endpoints with `middleware/rateLimit.ts`.
+- Approved image design: bytes in PostgreSQL behind a small storage interface; JPEG/PNG/WebP only,
+  max 2 MB, verified by file signature.
+- Never print, request or commit real credentials, `.env` files, tokens or database URLs.
+
+## Git
+
+- Inspect `git status` first. Never discard others' work or use destructive commands
+  (`reset --hard`, `clean`, force push).
+- Stage files explicitly (no blind `git add .`); review the staged diff for secrets.
+- Do not commit, push or deploy unless explicitly asked. One logical change per commit.

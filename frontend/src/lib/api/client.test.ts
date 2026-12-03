@@ -30,7 +30,10 @@ describe('apiRequest', () => {
     fetchMock.mockResolvedValue(jsonResponse({ data: { status: 'ok' } }));
 
     await expect(apiRequest('/api/health', schema)).resolves.toEqual({ status: 'ok' });
-    expect(fetchMock).toHaveBeenCalledWith('http://api.test/api/health', expect.any(Object));
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/api/health',
+      expect.objectContaining({ credentials: 'include' }),
+    );
   });
 
   it('maps the API error envelope to an ApiError', async () => {

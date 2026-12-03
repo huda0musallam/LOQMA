@@ -1,39 +1,66 @@
+/*
+ * LOQMA design tokens (DESIGN.md §3): the single place for the visual identity.
+ * Tailwind utilities read these through the @theme mapping in global.css
+ * (bg-background, text-foreground, bg-primary, border-border, text-brand-olive, …).
+ * Light mode only. Names follow the shadcn/ui convention so its components fit directly.
+ */
 :root {
   color-scheme: light;
 
-  --brand-ivory: #f8f8ed;
-  --brand-olive: #b8bb61;
-  --brand-ochre: #af712d;
-  --brand-gold: #eba92e;
-  --brand-charcoal: #31302c;
-  --brand-sand: #f3cca2;
+  /* Brand palette */
+  --brand-slate: #3d4b58;
+  --brand-olive: #8ea05d;
+  --brand-sun: #fed566;
+  --brand-cream: #f7efdb;
+  --brand-teal: #518e9b;
 
-  /* Compatibility aliases for existing shared components. */
-  --brand-slate: var(--brand-charcoal);
-  --brand-sun: var(--brand-gold);
-  --brand-teal: var(--brand-ochre);
-  --brand-olive-soft: #e8e8c8;
-  --brand-sun-soft: #f7e2b9;
-  --color-olive-dark: #50522c;
-  --color-teal-dark: #62401e;
+  /* Accessible functional colors */
+  --olive-dark: #4b6034;
+  --teal-dark: #315f69;
+  --warning: #78540e;
 
-  --color-bg: var(--brand-ivory);
-  --color-surface: #f3efdf;
-  --card: var(--brand-ivory);
-  --color-text: var(--brand-charcoal);
-  --color-text-muted: #5c5a51;
-  --color-border: #d8d3be;
-  --color-input: #777465;
-  --color-primary: var(--brand-charcoal);
-  --color-primary-hover: #4b4942;
-  --color-on-primary: var(--brand-ivory);
-  --color-success: var(--color-olive-dark);
-  --color-danger: #793a2e;
-  --color-focus: #62401e;
+  /* Semantic roles */
+  --background: #f7efdb;
+  --foreground: #3d4b58;
+  --card: #fffcf5;
+  --card-foreground: #3d4b58;
+  --muted-foreground: #59636b;
+  --border: #d8d1bf;
+  --input: #858779;
+  --primary: #3d4b58;
+  --primary-foreground: #fffcf5;
+  --secondary: #fed566;
+  --secondary-foreground: #3d4b58;
+  --ring: #315f69;
+  --destructive: #a13d35;
+  --radius: 10px;
 
-  --font-arabic: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;
+  /* Use the supplied font if present, with system Arabic fallbacks. */
+  --font-arabic: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --header-height: 72px;
+
+  /* Aliases used by the existing public and restaurant CSS Modules. */
+  --brand-ivory: var(--background);
+  --brand-ochre: var(--brand-teal);
+  --brand-gold: var(--brand-sun);
+  --brand-charcoal: var(--brand-slate);
+  --brand-sand: var(--brand-cream);
+  --brand-olive-soft: #e8eddb;
+  --brand-sun-soft: #fff2c9;
+  --color-olive-dark: var(--olive-dark);
+  --color-teal-dark: var(--teal-dark);
+  --color-bg: var(--background);
+  --color-surface: var(--card);
+  --color-text: var(--foreground);
+  --color-text-muted: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary-hover: #303c47;
+  --color-on-primary: var(--primary-foreground);
+  --color-success: var(--olive-dark);
+  --color-danger: var(--destructive);
+  --color-focus: var(--ring);
   --font-sans: var(--font-arabic);
-  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
@@ -44,7 +71,6 @@
   --font-weight-bold: 700;
   --line-height-tight: 1.35;
   --line-height-body: 1.8;
-
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -53,18 +79,14 @@
   --space-8: 2rem;
   --space-12: 3rem;
   --space-16: 4rem;
-
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
   --shadow-sm: none;
   --shadow-md: none;
-
   --content-max-width: 75rem;
   --dashboard-max-width: 90rem;
   --page-gutter: clamp(1rem, 4vw, 2.5rem);
-  --header-height: 4.5rem;
-
   --dur-micro: 120ms;
   --dur-ui: 240ms;
   --dur-large: 480ms;

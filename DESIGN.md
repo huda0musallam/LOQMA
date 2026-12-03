@@ -8,8 +8,8 @@ LOQMA coordinates food donations from restaurants and bakeries to eligible chari
 
 ## Technology and architecture
 
-- Frontend: Next.js App Router, React, TypeScript, CSS Modules, shared CSS tokens.
-- Backend: separate Express API; browser requests go through `frontend/src/shared/api/client.ts`.
+- Frontend: Next.js App Router, React, TypeScript, Tailwind CSS v4, CSS Modules for existing editorial pages, and shared CSS tokens.
+- Backend: separate Express API; browser requests go through `frontend/src/lib/api/client.ts`.
 - Keep Server Components by default. Add `"use client"` only for browser APIs, state, or event handlers.
 - Do not use Vite, React Router, Next.js route handlers as API replacements, or another app architecture.
 - Keep database and business rules in the backend. Do not invent endpoints or represent unavailable data as real.
@@ -28,7 +28,7 @@ Use this six-color palette as the source of truth. Do not use pure white, pure b
 | Charcoal | `#31302C` | Text, outlines, and primary actions |
 | Sand     | `#F3CCA2` | Secondary warm surfaces             |
 
-Define colors centrally in `frontend/src/styles/tokens.css`. Keep legacy token aliases there only where needed by existing components. Verify text contrast against the actual surface; do not use gold, sand, or olive as small text unless AA contrast is met.
+Define colors centrally in `frontend/src/styles/tokens.css` and map semantic roles through Tailwind v4 `@theme inline` in `global.css`. Keep compatibility aliases there only where needed by existing CSS Modules. Verify text contrast against the actual surface; do not use gold, sand, or olive as small text unless AA contrast is met.
 
 ## Typography
 

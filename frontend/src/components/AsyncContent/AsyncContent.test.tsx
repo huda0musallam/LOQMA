@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../../api/client';
+import { ApiError } from '@/lib/api/client';
 import { AsyncContent } from './AsyncContent';
 
 const renderItems = (items: string[]) => <p>{items.join(', ')}</p>;
@@ -28,7 +28,7 @@ describe('AsyncContent', () => {
     );
 
     expect(screen.getByRole('alert').textContent).toContain('Server is down.');
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'حاول مجدداً' }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
