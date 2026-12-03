@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { APP_NAME } from '@/config/site';
 import styles from './Header.module.css';
 import { NavLinks } from './NavLinks';
@@ -8,11 +9,9 @@ export function Header() {
     <header className={styles.header}>
       <div className={styles.inner}>
         <Link href="/" className={styles.brand}>
-          {APP_NAME}
+          <Image src="/assets/logo.png" width={850} height={832} alt={APP_NAME} preload />
         </Link>
-        <nav aria-label="Main">
-          <NavLinks />
-        </nav>
+        <NavLinks />
       </div>
     </header>
   );
