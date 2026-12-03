@@ -1,0 +1,28 @@
+.authPage { width: min(100%, 520px); padding: clamp(24px, 5vw, 40px); border: 1px solid var(--color-border); border-radius: 12px; background: var(--brand-ivory); }
+.authPage h1 { font-family: var(--font-display); font-size: clamp(32px, 4vw, 46px); line-height: 1.3; }
+.authKicker { margin-bottom: 8px; color: var(--brand-ochre); font-weight: 600; }
+.authLead { margin-top: 10px; max-width: 48ch; color: var(--color-text-muted); }
+.form { display: grid; gap: 16px; margin-top: 28px; }
+.field { display: grid; gap: 7px; font-size: 14px; font-weight: 500; }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid var(--brand-charcoal); border-radius: 8px; background: var(--brand-ivory); color: var(--brand-charcoal); font: inherit; }
+.field input:focus-visible, .field select:focus-visible { outline: 3px solid var(--brand-charcoal); outline-offset: 2px; }
+.field input[aria-invalid='true'] { border-width: 2px; }
+.accountTypes { display: grid; gap: 10px; padding: 0; border: 0; }
+.accountTypes legend { margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.accountType, .accountTypeSelected { display: flex; min-height: 70px; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--brand-charcoal); border-radius: 8px; cursor: pointer; }
+.accountType { background: transparent; }
+.accountTypeSelected { background: var(--brand-ivory); border-color: var(--brand-ochre); }
+.accountType input { width: 18px; height: 18px; accent-color: var(--brand-charcoal); }
+.accountType span, .accountTypeSelected span { display: grid; gap: 2px; }
+.accountType small, .accountTypeSelected small { color: rgb(49 48 44 / 82%); font-size: 13px; font-weight: 400; }
+.submit { min-height: 50px; margin-top: 4px; padding: 12px 22px; border: 1px solid var(--brand-charcoal); border-radius: 11px; background: var(--brand-charcoal); color: var(--brand-ivory); font: inherit; font-weight: 600; cursor: pointer; transition: transform 150ms var(--ease-out), opacity 150ms ease; }
+.submit:hover:not(:disabled) { opacity: .9; }
+.submit:active:not(:disabled) { transform: scale(.98); }
+.submit:disabled { opacity: .65; cursor: wait; }
+.error, .formError { color: var(--brand-charcoal); font-size: 13px; }
+.formError { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--brand-ivory); }
+.secondary { margin-top: 18px; color: var(--color-text-muted); font-size: 14px; }
+.secondary a, .inlineLink, .passwordToggle { color: var(--brand-charcoal); font-weight: 600; text-underline-offset: 4px; }
+.passwordToggle { justify-self: start; min-height: 36px; padding: 2px 0; border: 0; background: transparent; font: inherit; cursor: pointer; }
+.passwordToggle:focus-visible, .submit:focus-visible { outline: 3px solid var(--brand-charcoal); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .submit { transition: none; } }

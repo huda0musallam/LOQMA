@@ -36,6 +36,11 @@ describe('apiRequest', () => {
     );
   });
 
+  it('accepts the API logout 204 response without a JSON body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(apiRequest('/api/auth/logout', z.undefined(), { method: 'POST' })).resolves.toBeUndefined();
+  });
+
   it('in the browser, calls the same-origin /api path (the Next.js proxy)', async () => {
     vi.stubGlobal('window', {});
     vi.stubEnv('API_ORIGIN', '');

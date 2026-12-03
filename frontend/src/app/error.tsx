@@ -19,7 +19,7 @@ export default function ErrorPage({ reset }: ErrorPageProps) {
       <div className="flex flex-wrap items-center gap-4">
         <button
           type="button"
-          className="min-h-11 cursor-pointer rounded-control bg-primary px-4 py-2 font-semibold text-primary-foreground transition-colors hover:bg-brand-slate/90"
+          className="min-h-11 cursor-pointer rounded-control bg-primary px-4 py-2 font-semibold text-primary-foreground transition-colors hover:opacity-90"
           onClick={reset}
         >
           حاول مجدداً

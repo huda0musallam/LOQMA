@@ -8,14 +8,6 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
   },
-  // Tailwind CSS v4 through its Turbopack loader (Next.js 16 builds with Turbopack).
-  turbopack: {
-    rules: {
-      '*.css': {
-        loaders: ['@tailwindcss/turbopack'],
-      },
-    },
-  },
 };
 
 export default nextConfig;

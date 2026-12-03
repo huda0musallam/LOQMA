@@ -23,6 +23,8 @@ export class ApiError extends Error {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  rawBody?: BodyInit;
+  contentType?: string;
   signal?: AbortSignal;
 }
 
@@ -40,6 +42,12 @@ function getApiBaseUrl(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Resolves API paths such as a donation's `imageUrl` against the configured Express origin. */
+export function apiAssetUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 async function readJson(response: Response): Promise<unknown> {
@@ -60,7 +68,7 @@ async function readJson(response: Response): Promise<unknown> {
 export async function apiRequest<S extends z.ZodType>(
   path: string,
   schema: S,
-  { method = 'GET', body, signal }: RequestOptions = {},
+  { method = 'GET', body, rawBody, contentType, signal }: RequestOptions = {},
 ): Promise<z.output<S>> {
   const baseUrl = getApiBaseUrl();
   if (baseUrl === undefined) {
@@ -81,9 +89,9 @@ export async function apiRequest<S extends z.ZodType>(
       credentials: 'include',
       headers: {
         Accept: 'application/json',
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(rawBody !== undefined ? { 'Content-Type': contentType ?? 'application/octet-stream' } : body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: rawBody !== undefined ? rawBody : body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {
     if (signal?.aborted) throw error;

@@ -1,11 +1,21 @@
 @import 'tailwindcss';
 
-/*
- * Tailwind theme mapped to the LOQMA tokens in tokens.css (DESIGN.md §3–5).
- * `inline` keeps the utilities pointing at the CSS variables, so changing a token updates
- * every utility. Breakpoints are Tailwind's defaults, which match DESIGN.md
- * (sm 640, md 768, lg 1024, xl 1280).
- */
+@font-face {
+  font-family: 'OmnesArabic';
+  src: url('/fonts/omnes-arabic-regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OmnesArabic';
+  src: url('/fonts/omnes-arabic-bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -20,29 +30,33 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
-
-  --color-brand-slate: var(--brand-slate);
+  --color-brand-ivory: var(--brand-ivory);
   --color-brand-olive: var(--brand-olive);
-  --color-brand-sun: var(--brand-sun);
-  --color-brand-cream: var(--brand-cream);
-  --color-brand-teal: var(--brand-teal);
-  --color-olive-dark: var(--olive-dark);
-  --color-teal-dark: var(--teal-dark);
-  --color-warning: var(--warning);
-
+  --color-brand-ochre: var(--brand-ochre);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-charcoal: var(--brand-charcoal);
+  --color-brand-sand: var(--brand-sand);
   --font-sans: var(--font-arabic);
-
-  /* Radius: controls 8px (rounded-control), cards and dialogs 12px (rounded-card). */
+  --font-editorial: var(--font-display);
   --radius-control: 8px;
   --radius-card: 12px;
-
-  /* Content widths: public pages 1200px (max-w-content), dashboards 1440px (max-w-dashboard). */
   --container-content: 1200px;
   --container-dashboard: 1440px;
 }
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  * {
+    margin: 0;
+  }
+
   html {
+    direction: rtl;
     scroll-padding-top: calc(var(--header-height) + 16px);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
@@ -50,25 +64,55 @@
 
   body {
     min-height: 100vh;
-    background-color: var(--background);
+    background: var(--background);
     color: var(--foreground);
     font-family: var(--font-arabic);
     line-height: 1.8;
     -webkit-font-smoothing: antialiased;
   }
 
-  /* No letter spacing on Arabic text; natural line heights (DESIGN.md §4). */
+  button,
+  input,
+  textarea,
+  select {
+    min-height: 44px;
+    font: inherit;
+  }
+
   h1,
   h2,
   h3,
   h4 {
+    font-family: var(--font-display);
     font-weight: 700;
     line-height: 1.4;
     text-wrap: balance;
   }
 
   a {
-    color: var(--teal-dark);
+    color: var(--brand-charcoal);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    color: var(--brand-charcoal);
+    background: var(--brand-gold);
+  }
+
+  img,
+  picture,
+  svg,
+  video {
+    display: block;
+    max-width: 100%;
+    height: auto;
   }
 
   :focus-visible {
