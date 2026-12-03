@@ -18,7 +18,7 @@ export function ApiStatus() {
       </h2>
       <AsyncContent state={state} onRetry={retry} loadingMessage="جارٍ التحقق من الاتصال بالخادم…">
         {(health) => (
-          <p className="text-olive-dark">
+          <p className="text-brand-charcoal">
             الخادم متصل ويعمل (مدة التشغيل: {health.uptimeSeconds} ثانية).
           </p>
         )}

@@ -21,7 +21,7 @@ export function NavLinks() {
             <Link
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              className="inline-flex min-h-11 items-center rounded-control px-3 py-2 text-muted-foreground no-underline transition-colors hover:bg-card hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:decoration-brand-sun aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+              className="inline-flex min-h-11 items-center rounded-control px-3 py-2 text-muted-foreground no-underline transition-colors hover:bg-card hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:decoration-brand-gold aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
             >
               {item.label}
             </Link>

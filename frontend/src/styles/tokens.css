@@ -13,7 +13,7 @@
   --foreground: var(--brand-charcoal);
   --card: var(--brand-ivory);
   --card-foreground: var(--brand-charcoal);
-  --muted-foreground: var(--brand-charcoal);
+  --muted-foreground: rgb(49 48 44 / 74%);
   --border: rgb(49 48 44 / 20%);
   --input: var(--brand-charcoal);
   --primary: var(--brand-charcoal);

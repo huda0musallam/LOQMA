@@ -14,15 +14,14 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
-  --color-brand-slate: var(--brand-slate);
+  --color-brand-ivory: var(--brand-ivory);
   --color-brand-olive: var(--brand-olive);
-  --color-brand-sun: var(--brand-sun);
-  --color-brand-cream: var(--brand-cream);
-  --color-brand-teal: var(--brand-teal);
-  --color-olive-dark: var(--olive-dark);
-  --color-teal-dark: var(--teal-dark);
-  --color-warning: var(--warning);
+  --color-brand-ochre: var(--brand-ochre);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-charcoal: var(--brand-charcoal);
+  --color-brand-sand: var(--brand-sand);
   --font-sans: var(--font-arabic);
+  --font-editorial: var(--font-display);
   --radius-control: 8px;
   --radius-card: 12px;
   --container-content: 1200px;
@@ -68,14 +67,26 @@
   h2,
   h3,
   h4 {
-    font-family: var(--font-display);
     font-weight: 700;
     line-height: 1.4;
     text-wrap: balance;
   }
 
   a {
-    color: var(--teal-dark);
+    color: var(--brand-charcoal);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    color: var(--brand-charcoal);
+    background: var(--brand-gold);
   }
 
   img,
