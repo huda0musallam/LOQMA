@@ -291,6 +291,7 @@ Run from the repository root.
 | `npm run db:generate`                     | Regenerate the Prisma client after schema changes                  |
 | `npm run db:migrate:dev -- --name <name>` | Create and apply a migration — **development database only**       |
 | `npm run db:migrate:status` / `deploy`    | Inspect / apply committed migrations (confirm the target DB first) |
+| `npm run db:seed`                         | Fill a **development** database with demo data (docs/database.md)  |
 
 Per workspace: `npm run <script> -w backend` or `-w frontend`. Add a dependency with
 `npm install <pkg> -w backend|frontend` (explain why in the pull request).
